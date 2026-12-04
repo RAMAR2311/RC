@@ -266,6 +266,7 @@
         <div class="collapse show mt-3 text-start" id="filtrosCollapse">
             <div class="filter-card-saas">
                 <form method="GET" action="{{ url_for('sales_bp.historial') }}" class="row align-items-end g-3">
+                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
                     <div class="col-md-4">
                         <label class="form-label fw-bold text-dark small text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.4px;">Desde (Día)</label>
                         <input type="date" name="fecha_inicio" class="form-control rounded-3 border bg-light" value="{{ fecha_inicio or '' }}">
@@ -289,6 +290,25 @@
 </div>
 
 <div class="saas-table-card mb-4 position-relative">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-3 border-bottom d-print-none">
+        <div class="small text-muted fw-semibold">
+            {% if q %}
+                Resultados para <strong class="text-dark">"{{ q }}"</strong>{% if not fecha_inicio and not fecha_fin %} (todo el historial){% endif %}
+            {% else %}
+                Operaciones del período seleccionado
+            {% endif %}
+        </div>
+        <form method="GET" action="{{ url_for('sales_bp.historial') }}" class="d-flex align-items-center gap-2">
+            <div class="input-group input-group-sm" style="min-width: 280px;">
+                <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <input type="text" name="q" value="{{ q or '' }}" class="form-control bg-light border-start-0" placeholder="Buscar por # Factura o IMEI..." aria-label="Buscar operación">
+                <button type="submit" class="btn btn-dark fw-bold px-3">Buscar</button>
+            </div>
+            {% if q %}
+            <a href="{{ url_for('sales_bp.historial') }}" class="btn btn-sm btn-outline-secondary fw-semibold">Limpiar</a>
+            {% endif %}
+        </form>
+    </div>
     <div class="table-responsive">
         <table class="table saas-table table-sm mb-0 align-middle w-100">
             <thead class="text-nowrap">
@@ -606,14 +626,14 @@
         <ul class="pagination pagination-sm shadow-sm mb-1">
             <li class="page-item {% if not paginacion.has_prev %}disabled{% endif %}">
                 <a class="page-link rounded-start-pill px-3" 
-                   href="{% if paginacion.has_prev %}{{ url_for('sales_bp.historial', page=paginacion.prev_num, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin) }}{% else %}#{% endif %}">
+                   href="{% if paginacion.has_prev %}{{ url_for('sales_bp.historial', page=paginacion.prev_num, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, q=q) }}{% else %}#{% endif %}">
                     <i class="fa-solid fa-chevron-left"></i>
                 </a>
             </li>
             {% for p_num in paginacion.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
                 {% if p_num %}
                     <li class="page-item {% if p_num == paginacion.page %}active{% endif %}">
-                        <a class="page-link" href="{{ url_for('sales_bp.historial', page=p_num, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin) }}">{{ p_num }}</a>
+                        <a class="page-link" href="{{ url_for('sales_bp.historial', page=p_num, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, q=q) }}">{{ p_num }}</a>
                     </li>
                 {% else %}
                     <li class="page-item disabled"><span class="page-link">...</span></li>
@@ -621,7 +641,7 @@
             {% endfor %}
             <li class="page-item {% if not paginacion.has_next %}disabled{% endif %}">
                 <a class="page-link rounded-end-pill px-3" 
-                   href="{% if paginacion.has_next %}{{ url_for('sales_bp.historial', page=paginacion.next_num, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin) }}{% else %}#{% endif %}">
+                   href="{% if paginacion.has_next %}{{ url_for('sales_bp.historial', page=paginacion.next_num, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, q=q) }}{% else %}#{% endif %}">
                     <i class="fa-solid fa-chevron-right"></i>
                 </a>
             </li>

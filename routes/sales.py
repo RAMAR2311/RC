@@ -419,23 +419,55 @@ def historial():
     # Calcular el valor exacto de 'HOY' en Bogotá
     page = request.args.get('page', 1, type=int)
     hoy_bogota = obtener_hora_bogota().strftime('%Y-%m-%d')
-    
-    # Si existen los args, los usa, de lo contrario colapsa a HOY por defecto
-    fecha_inicio = request.args.get('fecha_inicio', hoy_bogota)
-    fecha_fin = request.args.get('fecha_fin', hoy_bogota)
-    
+    q = request.args.get('q', '').strip()
+
+    # Si busca por # factura o IMEI sin especificar rango de fechas, busca en todo el historial
+    if q and 'fecha_inicio' not in request.args and 'fecha_fin' not in request.args:
+        fecha_inicio = ''
+        fecha_fin = ''
+    else:
+        fecha_inicio = request.args.get('fecha_inicio', hoy_bogota)
+        fecha_fin = request.args.get('fecha_fin', hoy_bogota)
+
     # Optimización: eager loading (evita N+1 con joinedload)
     query = Sale.query.options(joinedload(Sale.vendedor))
-    
+
     # Motor de búsqueda por Rango Restricto
     if fecha_inicio:
         inicio_dt = datetime.strptime(fecha_inicio, '%Y-%m-%d')
         query = query.filter(Sale.fecha_venta >= inicio_dt)
-        
+
     if fecha_fin:
         fin_dt = datetime.strptime(fecha_fin, '%Y-%m-%d')
         # Sumar 1 día matemáticamente para incluir los registros hasta las 23:59:59 del último día
         query = query.filter(Sale.fecha_venta < fin_dt + timedelta(days=1))
+
+    if q:
+        q_like = f'%{q}%'
+        conditions = [
+            Sale.detalles.any(
+                SaleDetail.producto.has(or_(
+                    Product.imei.ilike(q_like),
+                    Product.imei2.ilike(q_like),
+                    Product.nombre.ilike(q_like)
+                ))
+            ),
+            Sale.detalles.any(SaleDetail.nombre_manual.ilike(q_like)),
+            Sale.cliente.has(or_(
+                SaleClient.nombre.ilike(q_like),
+                SaleClient.documento.ilike(q_like)
+            )),
+            Sale.retomas_asociadas.any(or_(
+                Retoma.imei1.ilike(q_like),
+                Retoma.imei2.ilike(q_like)
+            ))
+        ]
+        q_num = q.lstrip('#').strip()
+        if q_num.isdigit():
+            num_val = int(q_num)
+            if num_val <= 2147483647:
+                conditions.append(Sale.id == num_val)
+        query = query.filter(or_(*conditions))
         
     # Todas las ventas para cálculo de totales
     todas_las_ventas = query.order_by(Sale.fecha_venta.desc()).all()
@@ -504,7 +536,8 @@ def historial():
                            total_otros=total_otros,
                            total_mixto=total_mixto,
                            fecha_inicio=fecha_inicio,
-                           fecha_fin=fecha_fin)
+                           fecha_fin=fecha_fin,
+                           q=q)
 
 
 @sales_bp.route('/exportar-excel', methods=['GET'])

@@ -266,7 +266,11 @@
                 </td>
                 <td class="col-sub">
                     {% if detalle.precio_venta_final == 0 %}
-                        OBSEQUIO
+                        {% if venta.garantia_cambio %}
+                            $0
+                        {% else %}
+                            OBSEQUIO
+                        {% endif %}
                     {% else %}
                         ${{ (detalle.precio_venta_final * detalle.cantidad_vendida)|cop }}
                     {% endif %}

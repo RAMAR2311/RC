@@ -282,6 +282,8 @@ def enviar_inventario(id):
 @warranties_bp.route('/api/celulares-disponibles', methods=['GET'])
 @login_required
 def api_celulares_disponibles():
+    if current_user.rol not in ['admin', 'vendedor']:
+        return jsonify({'success': False, 'error': 'Acceso denegado.'}), 403
     q = request.args.get('q', '').strip()
 
     query = Product.query.filter(
@@ -326,8 +328,10 @@ def api_celulares_disponibles():
 
 @warranties_bp.route('/dar-cambio/<int:id>', methods=['POST'])
 @login_required
-@admin_required
 def dar_cambio(id):
+    if current_user.rol not in ['admin', 'vendedor']:
+        flash('Acceso denegado.', 'danger')
+        return redirect(url_for('index'))
     warranty = Warranty.query.get_or_404(id)
 
     if warranty.replacement_product_id:
@@ -359,11 +363,23 @@ def dar_cambio(id):
         except Exception:
             excedente_val = Decimal('0')
 
-        metodo_pago_final = (
-            (request.form.get('metodo_pago', 'efectivo').strip() or 'efectivo')
-            if excedente_val > 0
-            else 'garantia'
-        )
+        if excedente_val > 0:
+            raw_mp = (request.form.get('metodo_pago', 'efectivo') or 'efectivo').strip().lower()
+            metodos_map = {
+                'efectivo': 'efectivo',
+                'bancolombia': 'bancolombia',
+                'daviplata': 'daviplata',
+                'tarjeta_credito': 'tarjeta_credito',
+                'tarjeta': 'tarjeta_credito',
+                'addi': 'addi',
+                'sitecredito': 'sitecredito',
+                'sistecredito': 'sitecredito',
+                'transferencia': 'bancolombia',
+                'nequi': 'nequi',
+            }
+            metodo_pago_final = metodos_map.get(raw_mp, 'efectivo')
+        else:
+            metodo_pago_final = 'garantia'
 
         stock_anterior = replacement.cantidad_stock
         replacement.cantidad_stock -= 1

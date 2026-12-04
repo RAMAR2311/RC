@@ -83,7 +83,7 @@
                         <th class="text-start" width="18%">Motivo (Falla)</th>
                         <th class="text-center" width="10%">Estado</th>
                         <th class="text-center" width="8%">Ticket</th>
-                        {% if current_user.rol == 'admin' %}
+                        {% if current_user.rol in ['admin', 'vendedor'] %}
                         <th class="pe-4 text-end" width="12%">Acciones</th>
                         {% endif %}
                     </tr>
@@ -184,7 +184,7 @@
                                 <i class="fa-solid fa-print text-danger"></i> Ticket
                             </a>
                         </td>
-                        {% if current_user.rol == 'admin' %}
+                        {% if current_user.rol in ['admin', 'vendedor'] %}
                         <td class="pe-4 text-end">
                             <div class="d-inline-flex align-items-center justify-content-end gap-1">
                                 <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2.5 py-1 fw-bold" title="Enviar a Soporte Técnico"
@@ -192,7 +192,7 @@
                                     style="font-size: 0.75rem;">
                                     <i class="fa-solid fa-screwdriver-wrench"></i>
                                 </button>
-                                {% if w.product and (w.product.tipo_inventario == 'celulares' or w.product.imei) %}
+                                {% if current_user.rol == 'admin' and w.product and (w.product.tipo_inventario == 'celulares' or w.product.imei) %}
                                     {% if not w.devuelto_inventario %}
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-bold" title="Volver a enviar este celular al inventario"
                                         onclick="abrirModalEnviarInventario({{ w.id }}, '{{ w.product.nombre|e }}', '{{ (w.product.inventario or (current_user.sucursal or 'LOCAL 136'))|e }}', {{ w.product.precio_costo|int if w.product.precio_costo else 0 }}, '{{ (w.product.bateria or '')|e }}', {{ w.product.precio_sugerido|int if w.product.precio_sugerido else 0 }}, {{ w.product.precio_minimo|int if w.product.precio_minimo else 0 }})"
@@ -216,19 +216,21 @@
                                 </button>
                                 {% endif %}
 
+                                {% if current_user.rol == 'admin' %}
                                 <form method="POST" action="{{ url_for('warranties_bp.eliminar_garantia', id=w.id) }}" class="d-inline" onsubmit="return confirm('{% if w.devuelto_inventario or w.replacement_product_id %}ADVERTENCIA: Esta garantía ya realizó movimientos en el inventario. Eliminar el registro NO revertirá automáticamente el stock.\n\n{% endif %}¿Estás seguro de eliminar la garantía #{{ w.id }}?');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1" title="Eliminar garantía" style="font-size: 0.75rem;">
                                         <i class="fa-solid fa-trash-can"></i>
                                     </button>
                                 </form>
+                                {% endif %}
                             </div>
                         </td>
                         {% endif %}
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="{% if current_user.rol == 'admin' %}8{% else %}7{% endif %}" class="text-center py-5 text-muted">
+                        <td colspan="{% if current_user.rol in ['admin', 'vendedor'] %}8{% else %}7{% endif %}" class="text-center py-5 text-muted">
                             <div class="py-4">
                                 <i class="fa-solid fa-shield-cat fs-1 mb-3 opacity-25"></i>
                                 <h6 class="fw-bold text-secondary mb-1">No hay garantías en el historial</h6>
@@ -473,12 +475,13 @@
                         </div>
                         <div class="col-md-6 col-12" id="bloqueMetodoPagoExcedente" style="display: none;">
                             <label class="form-label text-dark fw-bold small mb-1">Método de Pago del Excedente</label>
-                            <select name="metodo_pago" class="form-select bg-light border-0 py-2 rounded-3 fw-semibold">
-                                <option value="efectivo">Efectivo</option>
-                                <option value="transferencia">Transferencia</option>
-                                <option value="nequi">Nequi</option>
-                                <option value="daviplata">Daviplata</option>
-                                <option value="tarjeta">Tarjeta / Datáfono</option>
+                            <select name="metodo_pago" id="selectMetodoPagoExcedente" class="form-select bg-light border-0 py-2 rounded-3 fw-semibold">
+                                <option value="efectivo">💵 Efectivo</option>
+                                <option value="bancolombia">🏦 Bancolombia</option>
+                                <option value="daviplata">📲 Daviplata</option>
+                                <option value="tarjeta_credito">💳 T. Crédito / Datáfono</option>
+                                <option value="addi">🛒 Addi</option>
+                                <option value="sitecredito">💳 Sistecredito</option>
                             </select>
                         </div>
                     </div>
@@ -573,6 +576,10 @@
         document.getElementById('btnConfirmarCambio').disabled = true;
         document.getElementById('seleccionCambioResumen').style.display = 'none';
         document.getElementById('buscarCelularCambio').value = '';
+        document.getElementById('inputExcedenteCambio').value = '0';
+        const selMp = document.getElementById('selectMetodoPagoExcedente');
+        if (selMp) selMp.value = 'efectivo';
+        toggleMetodoPagoExcedente();
 
         const modalEl = document.getElementById('modalDarCambio');
         const modal = new bootstrap.Modal(modalEl);
