@@ -3,6 +3,12 @@
 {% block title %}Gestión de Garantías - RedCover{% endblock %}
 
 {% block content %}
+<style>
+    .warranty-status-pendiente { background: #FFFBEB; color: #D97706; border-color: #FDE68A !important; }
+    .warranty-status-demorado  { background: #FEF2F2; color: #DC2626; border-color: #FECACA !important; }
+    .warranty-status-entregada { background: #ECFDF5; color: #059669; border-color: #A7F3D0 !important; }
+    .warranty-status-default   { background: #F1F5F9; color: #475569; border-color: #CBD5E1 !important; }
+</style>
 <div class="container-fluid px-0 px-md-2 py-3">
     <!-- Header Principal -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -158,13 +164,10 @@
                         </td>
                         <td class="text-center">
                             {% set estado = w.estado_actual %}
+                            {% set estado_cls = 'warranty-status-pendiente' if estado == 'Pendiente' else ('warranty-status-demorado' if estado == 'Demorado' else ('warranty-status-entregada' if estado == 'Entregada' else 'warranty-status-default')) %}
                             <div class="dropdown">
-                                <button class="btn btn-sm dropdown-toggle rounded-pill px-3 py-1.5 fw-bolder shadow-sm border"
-                                    style="font-size: 0.8rem;
-                                    {% if estado == 'Pendiente' %}background: #FFFBEB; color: #D97706; border-color: #FDE68A !important;
-                                    {% elif estado == 'Demorado' %}background: #FEF2F2; color: #DC2626; border-color: #FECACA !important;
-                                    {% elif estado == 'Entregada' %}background: #ECFDF5; color: #059669; border-color: #A7F3D0 !important;
-                                    {% else %}background: #F1F5F9; color: #475569; border-color: #CBD5E1 !important;{% endif %}"
+                                <button class="btn btn-sm dropdown-toggle rounded-pill px-3 py-1.5 fw-bolder shadow-sm border {{ estado_cls }}"
+                                    style="font-size: 0.8rem;"
                                     type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <span class="status-dot {% if estado == 'Demorado' %}status-dot-red{% elif estado == 'Pendiente' %}status-dot-amber{% elif estado == 'Entregada' %}status-dot-green{% else %}status-dot-slate{% endif %} me-1"></span>
                                     {{ estado }}
@@ -466,7 +469,7 @@
                         <div class="col-md-6 col-12">
                             <label class="form-label text-dark fw-bold small mb-1">Excedente a Pagar por el Cliente ($)</label>
                             <input type="text" name="excedente" id="inputExcedenteCambio" class="form-control bg-light border-0 py-2 rounded-3 fw-bold text-success format-price-garantia" value="0" placeholder="0 si es mano a mano" oninput="toggleMetodoPagoExcedente()">
-                            <small class="text-muted extra-small">Si es mayor a $0, se creará una venta en caja por este valor.</small>
+                            <small class="text-muted extra-small">Siempre se genera factura de cambio ($0 si es mano a mano, o por el valor del excedente).</small>
                         </div>
                         <div class="col-md-6 col-12" id="bloqueMetodoPagoExcedente" style="display: none;">
                             <label class="form-label text-dark fw-bold small mb-1">Método de Pago del Excedente</label>

@@ -359,7 +359,11 @@ def dar_cambio(id):
         except Exception:
             excedente_val = Decimal('0')
 
-        metodo_pago = request.form.get('metodo_pago', 'efectivo').strip() or 'efectivo'
+        metodo_pago_final = (
+            (request.form.get('metodo_pago', 'efectivo').strip() or 'efectivo')
+            if excedente_val > 0
+            else 'garantia'
+        )
 
         stock_anterior = replacement.cantidad_stock
         replacement.cantidad_stock -= 1
@@ -373,52 +377,50 @@ def dar_cambio(id):
         )
         db.session.add(ajuste)
 
-        if excedente_val > 0:
-            sucursal_venta = (
-                warranty.sale.sucursal
-                if warranty.sale and getattr(warranty.sale, 'sucursal', None)
-                else (getattr(current_user, 'sucursal', None) or 'LOCAL 136')
-            )
-            nueva_venta = Sale(
-                vendedor_id=current_user.id,
-                monto_total=excedente_val,
-                metodo_pago=metodo_pago,
-                tipo_venta='celulares',
-                sucursal=sucursal_venta
-            )
-            db.session.add(nueva_venta)
-            db.session.flush()
+        sucursal_venta = (
+            warranty.sale.sucursal
+            if warranty.sale and getattr(warranty.sale, 'sucursal', None)
+            else (getattr(current_user, 'sucursal', None) or 'LOCAL 136')
+        )
+        nueva_venta = Sale(
+            vendedor_id=current_user.id,
+            monto_total=excedente_val,
+            metodo_pago=metodo_pago_final,
+            tipo_venta='celulares',
+            sucursal=sucursal_venta
+        )
+        db.session.add(nueva_venta)
+        db.session.flush()
 
-            if warranty.sale and warranty.sale.cliente:
-                cli_orig = warranty.sale.cliente
-                nuevo_cliente = SaleClient(
-                    sale_id=nueva_venta.id,
-                    nombre=cli_orig.nombre,
-                    documento=cli_orig.documento,
-                    telefono=cli_orig.telefono,
-                    email=cli_orig.email,
-                    direccion=cli_orig.direccion
-                )
-                db.session.add(nuevo_cliente)
-
-            detalle = SaleDetail(
+        if warranty.sale and warranty.sale.cliente:
+            cli_orig = warranty.sale.cliente
+            nuevo_cliente = SaleClient(
                 sale_id=nueva_venta.id,
-                product_id=replacement.id,
-                cantidad_vendida=1,
-                precio_venta_final=excedente_val
+                nombre=cli_orig.nombre,
+                documento=cli_orig.documento,
+                telefono=cli_orig.telefono,
+                email=cli_orig.email,
+                direccion=cli_orig.direccion
             )
-            db.session.add(detalle)
+            db.session.add(nuevo_cliente)
 
-            pago = SalePayment(
-                sale_id=nueva_venta.id,
-                metodo_pago=metodo_pago,
-                monto=excedente_val
-            )
-            db.session.add(pago)
+        detalle = SaleDetail(
+            sale_id=nueva_venta.id,
+            product_id=replacement.id,
+            cantidad_vendida=1,
+            precio_venta_final=excedente_val
+        )
+        db.session.add(detalle)
 
-            warranty.cambio_sale_id = nueva_venta.id
-            warranty.excedente_cobrado = excedente_val
+        pago = SalePayment(
+            sale_id=nueva_venta.id,
+            metodo_pago=metodo_pago_final,
+            monto=excedente_val
+        )
+        db.session.add(pago)
 
+        warranty.cambio_sale_id = nueva_venta.id
+        warranty.excedente_cobrado = excedente_val
         warranty.replacement_product_id = replacement.id
         warranty.resolution = 'Entregada'
 
@@ -427,6 +429,8 @@ def dar_cambio(id):
         if excedente_val > 0:
             exc_fmt = f"${int(excedente_val):,}".replace(',', '.')
             nota_cambio = f"{nota_cambio} | Excedente: {exc_fmt} (Fac #{warranty.cambio_sale_id})"
+        else:
+            nota_cambio = f"{nota_cambio} | Factura cambio: Fac #{warranty.cambio_sale_id} ($0)"
         if nota_extra:
             nota_cambio = f"{nota_cambio} - {nota_extra}"
 
@@ -439,7 +443,7 @@ def dar_cambio(id):
         if excedente_val > 0:
             flash(f'Celular de cambio "{replacement.nombre}" entregado y venta de excedente #{warranty.cambio_sale_id} registrada.', 'success')
         else:
-            flash(f'Celular de cambio "{replacement.nombre}" entregado y descontado del inventario.', 'success')
+            flash(f'Celular de cambio "{replacement.nombre}" entregado y factura de cambio #{warranty.cambio_sale_id} ($0) registrada.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'Error al entregar celular de cambio: {str(e)}', 'danger')
