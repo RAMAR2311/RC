@@ -15,9 +15,42 @@ def index():
         flash('Acceso denegado.', 'danger')
         return redirect(url_for('index'))
     
+    q = request.args.get('q', '').strip()
+    query = Warranty.query
+
+    if q:
+        q_like = f'%{q}%'
+        conditions = [
+            Warranty.nombre_manual.ilike(q_like),
+            Warranty.product.has(or_(
+                Product.imei.ilike(q_like),
+                Product.imei2.ilike(q_like),
+                Product.nombre.ilike(q_like)
+            )),
+            Warranty.replacement_product.has(or_(
+                Product.imei.ilike(q_like),
+                Product.imei2.ilike(q_like),
+                Product.nombre.ilike(q_like)
+            )),
+            Warranty.sale.has(Sale.cliente.has(or_(
+                SaleClient.nombre.ilike(q_like),
+                SaleClient.documento.ilike(q_like)
+            )))
+        ]
+        q_num = q.lstrip('#').strip()
+        if q_num.isdigit():
+            num_val = int(q_num)
+            if num_val <= 2147483647:
+                conditions.extend([
+                    Warranty.id == num_val,
+                    Warranty.sale_id == num_val,
+                    Warranty.cambio_sale_id == num_val
+                ])
+        query = query.filter(or_(*conditions))
+
     # Listado de garantías registradas
-    warranties = Warranty.query.order_by(Warranty.created_at.desc()).all()
-    return render_template('warranties/index.html', warranties=warranties)
+    warranties = query.order_by(Warranty.created_at.desc()).all()
+    return render_template('warranties/index.html', warranties=warranties, q=q)
 
 @warranties_bp.route('/api/search', methods=['GET'])
 @login_required
