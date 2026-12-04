@@ -204,12 +204,22 @@
                                 <td>
                                     {% if h.estado == 'DEVUELTO' %}
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">DEVUELTO AL INVENTARIO</span>
+                                    {% elif h.estado == 'ANULADO' %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-1">ANULADO</span>
                                     {% else %}
                                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">COMPLETADO</span>
                                     {% endif %}
                                 </td>
                                 <td>
-                                    {% if h.nuevo_producto %}
+                                    {% if h.estado == 'ANULADO' %}
+                                        {% if h.nuevo_producto %}
+                                        <div class="fw-bold text-muted text-decoration-line-through">{{ h.nuevo_producto.nombre }}</div>
+                                        <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.72rem;">IMEI: {{ h.nuevo_producto.imei or 'N/A' }}</span>
+                                        <div class="extra-small text-danger mt-1">Cambio anulado e inventario revertido.</div>
+                                        {% else %}
+                                        <span class="small text-danger">Cambio anulado.</span>
+                                        {% endif %}
+                                    {% elif h.nuevo_producto %}
                                     <div class="fw-bold text-success">{{ h.nuevo_producto.nombre }}</div>
                                     <span class="badge bg-light text-dark border font-monospace" style="font-size: 0.72rem;">IMEI: {{ h.nuevo_producto.imei or 'N/A' }}</span>
                                     {% else %}
@@ -223,6 +233,14 @@
                                             onclick="abrirModalEditarCambio({{ h.id }}, '{{ h.persona_nombre|e }}', '{{ (h.persona_documento or '')|e }}', '{{ (h.persona_telefono or '')|e }}', '{{ (h.observaciones or '')|e }}')">
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </button>
+                                        {% if h.estado != 'ANULADO' %}
+                                        <form method="POST" action="{{ url_for('celulares_bp.anular_cambio', id=h.id) }}" class="d-inline" data-cid="{{ h.id }}" data-estado="{{ h.estado }}" onsubmit="return confirmarAnularCambio(this);">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2.5 fw-bold" title="Anular cambio y revertir inventario">
+                                                <i class="fa-solid fa-ban me-1"></i>Anular
+                                            </button>
+                                        </form>
+                                        {% endif %}
                                     </div>
                                 </td>
                             </tr>
@@ -688,6 +706,15 @@
         document.getElementById('editCambioObs').value = obs || '';
         const modal = new bootstrap.Modal(document.getElementById('modalEditarCambio'));
         modal.show();
+    }
+
+    function confirmarAnularCambio(form) {
+        const cid = form.dataset.cid;
+        const estado = form.dataset.estado;
+        if (estado === 'COMPLETADO') {
+            return confirm(`¿Anular el Cambio #${cid}?\n\nEsto devolverá al inventario el equipo entregado originalmente y retirará del inventario el equipo que ingresó en este cambio.`);
+        }
+        return confirm(`¿Marcar el Cambio #${cid} como ANULADO en el historial?`);
     }
 </script>
 

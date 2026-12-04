@@ -1364,15 +1364,27 @@ def trazabilidad():
                         'Observaciones': cmb.observaciones or 'Sin notas'
                     }
                 })
-                if cmb.fecha_resolucion and cmb.estado in ('DEVUELTO', 'COMPLETADO'):
+                if cmb.fecha_resolucion and cmb.estado in ('DEVUELTO', 'COMPLETADO', 'ANULADO'):
+                    if cmb.estado == 'DEVUELTO':
+                        icono_cmb = 'fa-solid fa-rotate-left text-primary'
+                        badge_cmb = 'bg-primary text-white'
+                        res_cmb = 'Devuelto al Inventario'
+                    elif cmb.estado == 'ANULADO':
+                        icono_cmb = 'fa-solid fa-ban text-danger'
+                        badge_cmb = 'bg-danger text-white'
+                        res_cmb = 'Cambio anulado (movimientos revertidos)'
+                    else:
+                        icono_cmb = 'fa-solid fa-check text-success'
+                        badge_cmb = 'bg-success text-white'
+                        res_cmb = 'Completado con otro equipo'
                     eventos.append({
                         'tipo': 'CAMBIO_RESOLUCION',
                         'titulo': f'Resolución Cambio #{cmb.id}: {cmb.estado}',
                         'fecha': cmb.fecha_resolucion,
-                        'icono': 'fa-solid fa-rotate-left text-primary' if cmb.estado == 'DEVUELTO' else 'fa-solid fa-check text-success',
-                        'badge_color': 'bg-primary text-white' if cmb.estado == 'DEVUELTO' else 'bg-success text-white',
+                        'icono': icono_cmb,
+                        'badge_color': badge_cmb,
                         'detalles': {
-                            'Resultado': 'Devuelto al Inventario' if cmb.estado == 'DEVUELTO' else 'Completado con otro equipo',
+                            'Resultado': res_cmb,
                             'Equipo Recibido': f"{cmb.nuevo_producto.nombre} (IMEI: {cmb.nuevo_producto.imei or 'N/A'})" if cmb.nuevo_producto else 'N/A',
                             'Resuelto Por': cmb.resuelto_por.nombre if cmb.resuelto_por else 'N/A'
                         }
@@ -1683,6 +1695,89 @@ def editar_cambio(id):
     except Exception as e:
         db.session.rollback()
         flash(f'Error al actualizar el cambio: {str(e)}', 'danger')
+
+    return redirect(url_for('celulares_bp.cambios'))
+
+
+@celulares_bp.route('/cambios/anular/<int:id>', methods=['POST'])
+@login_required
+def anular_cambio(id):
+    if not _verificar_acceso_cambios():
+        flash('Acceso denegado.', 'danger')
+        return redirect(url_for('index'))
+
+    cambio = CambioCelular.query.get_or_404(id)
+    if cambio.estado == 'EN_ESPERA':
+        flash('Este cambio sigue en lista de espera; usa "Devolver al Inventario".', 'warning')
+        return redirect(url_for('celulares_bp.cambios'))
+    if cambio.estado == 'ANULADO':
+        flash('Este cambio ya fue anulado anteriormente.', 'warning')
+        return redirect(url_for('celulares_bp.cambios'))
+
+    estado_anterior = cambio.estado
+    try:
+        if estado_anterior == 'COMPLETADO':
+            producto = Product.query.with_for_update().get(cambio.product_id) if cambio.product_id else None
+            nuevo_prod = Product.query.with_for_update().get(cambio.nuevo_product_id) if cambio.nuevo_product_id else None
+
+            if producto:
+                if producto.maneo_activo:
+                    db.session.rollback()
+                    flash(f'No se puede anular: el equipo original "{producto.nombre}" tiene un Maneo pendiente.', 'danger')
+                    return redirect(url_for('celulares_bp.cambios'))
+                if producto.cantidad_stock > 0:
+                    db.session.rollback()
+                    flash(f'No se puede anular: el equipo original "{producto.nombre}" ya figura con stock activo ({producto.cantidad_stock}).', 'warning')
+                    return redirect(url_for('celulares_bp.cambios'))
+
+            if nuevo_prod:
+                if nuevo_prod.maneo_activo:
+                    db.session.rollback()
+                    flash(f'No se puede anular: el equipo ingresado "{nuevo_prod.nombre}" tiene un Maneo pendiente.', 'danger')
+                    return redirect(url_for('celulares_bp.cambios'))
+                if nuevo_prod.cantidad_stock < 1:
+                    db.session.rollback()
+                    flash(f'No se puede anular: el equipo ingresado "{nuevo_prod.nombre}" ya fue vendido o retirado del inventario.', 'danger')
+                    return redirect(url_for('celulares_bp.cambios'))
+                sop_activo = SoporteTecnico.query.filter(
+                    SoporteTecnico.product_id == nuevo_prod.id,
+                    SoporteTecnico.estado != 'DEVUELTO'
+                ).first()
+                if sop_activo:
+                    db.session.rollback()
+                    flash(f'No se puede anular: el equipo ingresado "{nuevo_prod.nombre}" está actualmente en Soporte Técnico #{sop_activo.id}.', 'danger')
+                    return redirect(url_for('celulares_bp.cambios'))
+
+            if producto:
+                stock_ant = producto.cantidad_stock
+                producto.cantidad_stock = 1
+                db.session.add(StockAdjustment(
+                    product_id=producto.id,
+                    admin_id=current_user.id,
+                    tipo_movimiento=f"Anulación de Cambio #{cambio.id} (Reingreso equipo entregado)",
+                    stock_anterior=stock_ant,
+                    stock_nuevo=1
+                ))
+
+            if nuevo_prod:
+                stock_ant_n = nuevo_prod.cantidad_stock
+                nuevo_prod.cantidad_stock = 0
+                db.session.add(StockAdjustment(
+                    product_id=nuevo_prod.id,
+                    admin_id=current_user.id,
+                    tipo_movimiento=f"Anulación de Cambio #{cambio.id} (Salida equipo ingresado)",
+                    stock_anterior=stock_ant_n,
+                    stock_nuevo=0
+                ))
+
+        cambio.estado = 'ANULADO'
+        cambio.fecha_resolucion = obtener_hora_bogota()
+        cambio.resuelto_por_id = current_user.id
+        db.session.commit()
+        flash(f'Cambio #{cambio.id} anulado exitosamente. Movimientos de inventario revertidos.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al anular el cambio: {str(e)}', 'danger')
 
     return redirect(url_for('celulares_bp.cambios'))
 

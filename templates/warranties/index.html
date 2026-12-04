@@ -173,9 +173,9 @@
                                     {{ estado }}
                                 </button>
                                 <ul class="dropdown-menu shadow-lg border-0 rounded-3 py-2">
-                                    <li><a class="dropdown-item fw-bold text-warning py-2" href="#" onclick="updateWarrantyStatus({{ w.id }}, 'Pendiente')"><i class="fa-solid fa-clock me-2"></i> Pendiente</a></li>
-                                    <li><a class="dropdown-item fw-bold text-success py-2" href="#" onclick="updateWarrantyStatus({{ w.id }}, 'Entregada')"><i class="fa-solid fa-check me-2"></i> Entregada</a></li>
-                                    <li><a class="dropdown-item fw-bold text-danger py-2" href="#" onclick="updateWarrantyStatus({{ w.id }}, 'Rechazada')"><i class="fa-solid fa-xmark me-2"></i> Rechazada</a></li>
+                                    <li><a class="dropdown-item fw-bold text-warning py-2" href="#" data-wid="{{ w.id }}" data-status="Pendiente" onclick="updateWarrantyStatus(this.dataset.wid, this.dataset.status); return false;"><i class="fa-solid fa-clock me-2"></i> Pendiente</a></li>
+                                    <li><a class="dropdown-item fw-bold text-success py-2" href="#" data-wid="{{ w.id }}" data-status="Entregada" onclick="updateWarrantyStatus(this.dataset.wid, this.dataset.status); return false;"><i class="fa-solid fa-check me-2"></i> Entregada</a></li>
+                                    <li><a class="dropdown-item fw-bold text-danger py-2" href="#" data-wid="{{ w.id }}" data-status="Rechazada" onclick="updateWarrantyStatus(this.dataset.wid, this.dataset.status); return false;"><i class="fa-solid fa-xmark me-2"></i> Rechazada</a></li>
                                 </ul>
                             </div>
                         </td>
@@ -188,14 +188,26 @@
                         <td class="pe-4 text-end">
                             <div class="d-inline-flex align-items-center justify-content-end gap-1">
                                 <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2.5 py-1 fw-bold" title="Enviar a Soporte Técnico"
-                                    onclick="abrirModalEnviarSoporte('garantia', [{{ w.id }}], '{{ (w.product.nombre if w.product else w.nombre_manual)|e }}', { imei: '{{ (w.product.imei if w.product and w.product.imei else '')|e }}', color: '{{ (w.product.color if w.product and w.product.color else '')|e }}', bateria: '{{ (w.product.bateria if w.product and w.product.bateria else '')|e }}' })"
+                                    data-wid="{{ w.id }}"
+                                    data-nombre="{{ (w.product.nombre if w.product else w.nombre_manual)|e }}"
+                                    data-imei="{{ (w.product.imei if w.product and w.product.imei else '')|e }}"
+                                    data-color="{{ (w.product.color if w.product and w.product.color else '')|e }}"
+                                    data-bateria="{{ (w.product.bateria if w.product and w.product.bateria else '')|e }}"
+                                    onclick="abrirSoporteDesdeGarantiaBtn(this)"
                                     style="font-size: 0.75rem;">
                                     <i class="fa-solid fa-screwdriver-wrench"></i>
                                 </button>
                                 {% if current_user.rol == 'admin' and w.product and (w.product.tipo_inventario == 'celulares' or w.product.imei) %}
                                     {% if not w.devuelto_inventario %}
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-bold" title="Volver a enviar este celular al inventario"
-                                        onclick="abrirModalEnviarInventario({{ w.id }}, '{{ w.product.nombre|e }}', '{{ (w.product.inventario or (current_user.sucursal or 'LOCAL 136'))|e }}', {{ w.product.precio_costo|int if w.product.precio_costo else 0 }}, '{{ (w.product.bateria or '')|e }}', {{ w.product.precio_sugerido|int if w.product.precio_sugerido else 0 }}, {{ w.product.precio_minimo|int if w.product.precio_minimo else 0 }})"
+                                        data-wid="{{ w.id }}"
+                                        data-nombre="{{ w.product.nombre|e }}"
+                                        data-ubicacion="{{ (w.product.inventario or (current_user.sucursal or 'LOCAL 136'))|e }}"
+                                        data-costo="{{ w.product.precio_costo|int if w.product.precio_costo else 0 }}"
+                                        data-bateria="{{ (w.product.bateria or '')|e }}"
+                                        data-sugerido="{{ w.product.precio_sugerido|int if w.product.precio_sugerido else 0 }}"
+                                        data-minimo="{{ w.product.precio_minimo|int if w.product.precio_minimo else 0 }}"
+                                        onclick="abrirEnviarInvDesdeBtn(this)"
                                         style="font-size: 0.75rem;">
                                         <i class="fa-solid fa-rotate-left"></i>
                                     </button>
@@ -207,7 +219,11 @@
                                 {% endif %}
 
                                 {% if not w.replacement_product_id %}
-                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fw-bold" title="Dar celular de cambio del inventario" onclick="abrirModalCambio({{ w.id }}, '{{ (w.product.nombre if w.product else w.nombre_manual)|e }}')" style="font-size: 0.75rem;">
+                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fw-bold" title="Dar celular de cambio del inventario"
+                                    data-wid="{{ w.id }}"
+                                    data-nombre="{{ (w.product.nombre if w.product else w.nombre_manual)|e }}"
+                                    onclick="abrirModalCambio(this.dataset.wid, this.dataset.nombre)"
+                                    style="font-size: 0.75rem;">
                                     <i class="fa-solid fa-right-left me-1"></i>Cambio
                                 </button>
                                 {% else %}
@@ -217,7 +233,7 @@
                                 {% endif %}
 
                                 {% if current_user.rol == 'admin' %}
-                                <form method="POST" action="{{ url_for('warranties_bp.eliminar_garantia', id=w.id) }}" class="d-inline" onsubmit="return confirm('{% if w.devuelto_inventario or w.replacement_product_id %}ADVERTENCIA: Esta garantía ya realizó movimientos en el inventario. Eliminar el registro NO revertirá automáticamente el stock.\n\n{% endif %}¿Estás seguro de eliminar la garantía #{{ w.id }}?');">
+                                <form method="POST" action="{{ url_for('warranties_bp.eliminar_garantia', id=w.id) }}" class="d-inline" data-wid="{{ w.id }}" data-mov="{% if w.devuelto_inventario or w.replacement_product_id %}1{% else %}0{% endif %}" onsubmit="return confirmarEliminarGarantia(this);">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1" title="Eliminar garantía" style="font-size: 0.75rem;">
                                         <i class="fa-solid fa-trash-can"></i>
@@ -703,6 +719,37 @@
     function enviarGarantiasSeleccionadasSoporte() {
         const ids = Array.from(document.querySelectorAll('.garantia-checkbox:checked')).map(cb => cb.value);
         abrirModalEnviarSoporte('garantia', ids);
+    }
+
+    function abrirSoporteDesdeGarantiaBtn(btn) {
+        const d = btn.dataset;
+        abrirModalEnviarSoporte('garantia', [Number(d.wid)], d.nombre || '', {
+            imei: d.imei || '',
+            color: d.color || '',
+            bateria: d.bateria || ''
+        });
+    }
+
+    function abrirEnviarInvDesdeBtn(btn) {
+        const d = btn.dataset;
+        abrirModalEnviarInventario(
+            d.wid,
+            d.nombre || '',
+            d.ubicacion || 'LOCAL 136',
+            Number(d.costo || 0),
+            d.bateria || '',
+            Number(d.sugerido || 0),
+            Number(d.minimo || 0)
+        );
+    }
+
+    function confirmarEliminarGarantia(form) {
+        const wid = form.dataset.wid;
+        const tieneMov = form.dataset.mov === '1';
+        const prefix = tieneMov
+            ? 'ADVERTENCIA: Esta garantía ya realizó movimientos en el inventario. Eliminar el registro NO revertirá automáticamente el stock.\n\n'
+            : '';
+        return confirm(`${prefix}¿Estás seguro de eliminar la garantía #${wid}?`);
     }
 </script>
 {% include 'soporte/_modal_enviar.html' %}
