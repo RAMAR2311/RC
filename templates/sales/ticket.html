@@ -282,6 +282,19 @@
 
     <div class="totals">
         {% if venta.garantia_cambio %}
+        {% set ns_gar = namespace(valor_anterior=0) %}
+        {% if venta.garantia_cambio.sale %}
+            {% for d_orig in venta.garantia_cambio.sale.detalles %}
+                {% if (venta.garantia_cambio.product_id and d_orig.product_id == venta.garantia_cambio.product_id) or (venta.garantia_cambio.nombre_manual and d_orig.nombre_manual == venta.garantia_cambio.nombre_manual) %}
+                    {% if ns_gar.valor_anterior == 0 %}
+                        {% set ns_gar.valor_anterior = (d_orig.precio_venta_final or 0) * (d_orig.cantidad_vendida or 1) %}
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+            {% if ns_gar.valor_anterior == 0 %}
+                {% set ns_gar.valor_anterior = venta.garantia_cambio.sale.monto_total or 0 %}
+            {% endif %}
+        {% endif %}
         <div style="margin-bottom: 12px; padding: 8px; border: 1px dashed #1A1A1A; background: #F8FAFC; font-size: 0.78rem; line-height: 1.4;">
             <div style="font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">
                 CAMBIO POR GARANTÍA #{{ venta.garantia_cambio.id }} (Fac. Origen #{{ venta.garantia_cambio.sale_id }})
@@ -293,6 +306,9 @@
                     (IMEI: {{ venta.garantia_cambio.product.imei }})
                 {% endif %}
             </div>
+            <div>
+                <strong>Valor Pagado Fac. Origen (#{{ venta.garantia_cambio.sale_id }}):</strong> ${{ ns_gar.valor_anterior|cop }}
+            </div>
             {% if venta.garantia_cambio.replacement_product %}
             <div>
                 <strong>Equipo Entregado:</strong>
@@ -303,6 +319,7 @@
             </div>
             {% endif %}
             <div><strong>Excedente Pagado:</strong> ${{ venta.monto_total|cop }}</div>
+            <div><strong>Valor Total Equipo:</strong> ${{ (ns_gar.valor_anterior + (venta.monto_total or 0))|cop }}</div>
         </div>
         {% endif %}
         {% set ns = namespace(subtotal=0, total_retomas=0) %}
