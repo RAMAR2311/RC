@@ -181,6 +181,26 @@
         padding: 48px 24px;
         box-shadow: 0 10px 25px -5px rgba(0,0,0,0.04);
     }
+
+    html[data-bs-theme="dark"] .trazabilidad-header-card,
+    html[data-bs-theme="dark"] .imei-search-hero,
+    html[data-bs-theme="dark"] .card-equipo-resumen,
+    html[data-bs-theme="dark"] .timeline-card,
+    html[data-bs-theme="dark"] .state-banner-card,
+    html[data-bs-theme="dark"] .timeline-node-icon {
+        background: #111827 !important;
+        border-color: #1F2937 !important;
+        color: #E2E8F0 !important;
+    }
+    html[data-bs-theme="dark"] .imei-input-group,
+    html[data-bs-theme="dark"] .metric-bubble,
+    html[data-bs-theme="dark"] .detail-pill-box {
+        background: #1E293B !important;
+        border-color: #334155 !important;
+    }
+    html[data-bs-theme="dark"] .imei-input-field {
+        color: #F8FAFC !important;
+    }
 </style>
 
 <div class="container-fluid px-3 py-2">
@@ -264,14 +284,14 @@
                             <span class="fw-bolder text-dark" style="font-size: 0.95rem;">{{ producto_info.bateria or 'N/A' }}</span>
                         </div>
                         <div class="metric-bubble">
-                            <span class="text-muted d-block fw-bold text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.4px;">Estado Stock</span>
+                            <span class="text-muted d-block fw-bold text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.4px;">Estado Actual</span>
                             {% if producto_info.stock_actual > 0 %}
                                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.78rem;">
-                                    <i class="fa-solid fa-circle-check me-1"></i> En Stock
+                                    <i class="fa-solid fa-circle-check me-1"></i> {{ producto_info.estado_vivo }}
                                 </span>
                             {% else %}
                                 <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.78rem;">
-                                    <i class="fa-solid fa-receipt me-1"></i> Vendido / Salida
+                                    <i class="fa-solid fa-receipt me-1"></i> {{ producto_info.estado_vivo }}
                                 </span>
                             {% endif %}
                         </div>
@@ -332,11 +352,18 @@
                                 {% endfor %}
                             </div>
 
-                            {% if ev.sale_id %}
-                            <div class="mt-3 pt-2.5 border-top d-flex justify-content-end">
+                            {% if ev.sale_id or ev.warranty_id %}
+                            <div class="mt-3 pt-2.5 border-top d-flex justify-content-end gap-2 flex-wrap">
+                                {% if ev.warranty_id %}
+                                <a href="{{ url_for('warranties_bp.ticket', id=ev.warranty_id) }}" target="_blank" class="btn btn-sm btn-outline-dark rounded-pill px-3.5 fw-bold" style="font-size: 0.8rem;">
+                                    <i class="fa-solid fa-shield-halved me-1 text-danger"></i> Ver Ticket Garantía (#{{ ev.warranty_id }})
+                                </a>
+                                {% endif %}
+                                {% if ev.sale_id %}
                                 <a href="{{ url_for('sales_bp.imprimir_ticket', sale_id=ev.sale_id) }}" target="_blank" class="btn btn-sm btn-outline-danger rounded-pill px-3.5 fw-bold" style="font-size: 0.8rem;">
                                     <i class="fa-solid fa-file-invoice-dollar me-1"></i> Ver Recibo Térmico (#{{ ev.sale_id }})
                                 </a>
+                                {% endif %}
                             </div>
                             {% endif %}
                         </div>

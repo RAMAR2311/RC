@@ -1037,7 +1037,7 @@ def trazabilidad():
     producto_info = None
     
     if clean_imei:
-        # 1. Buscar productos que contengan el IMEI (históricos o activos)
+        # 1. Buscar productos que contengan el IMEI (históricos, -EXT, -OLD- o activos)
         productos = Product.query.filter(
             or_(
                 Product.imei == clean_imei,
@@ -1046,11 +1046,23 @@ def trazabilidad():
                 Product.imei.like(f"%{clean_imei}%"),
                 Product.imei2.like(f"%{clean_imei}%")
             )
-        ).all()
+        ).order_by(Product.fecha_creacion.asc()).all()
         
         # Guardar info principal del equipo si se encuentra
         if productos:
             p_latest = productos[-1] # El registro más reciente
+            estado_vivo = 'Vendido / Salida'
+            if p_latest.maneo_activo:
+                estado_vivo = f'En Maneo ({p_latest.maneo_activo.local_vecino})'
+            elif p_latest.soporte_activo:
+                estado_vivo = f'En Soporte ({p_latest.soporte_activo.tecnico_nombre})'
+            elif p_latest.cantidad_stock > 0:
+                estado_vivo = 'En Stock (Disponible)'
+            else:
+                cambio_esp = CambioCelular.query.filter_by(product_id=p_latest.id, estado='EN_ESPERA').first()
+                if cambio_esp:
+                    estado_vivo = f'En Espera de Cambio ({cambio_esp.persona_nombre})'
+
             producto_info = {
                 'id': p_latest.id,
                 'nombre': p_latest.nombre,
@@ -1064,6 +1076,7 @@ def trazabilidad():
                 'proveedor': p_latest.proveedor,
                 'inventario': p_latest.inventario,
                 'stock_actual': p_latest.cantidad_stock,
+                'estado_vivo': estado_vivo,
                 'precio_costo': p_latest.precio_costo,
                 'precio_sugerido': p_latest.precio_sugerido
             }
@@ -1201,7 +1214,7 @@ def trazabilidad():
                 }
             })
 
-        # 4. Buscar Préstamos de Maneo vinculados
+        # 4. Buscar Préstamos de Maneo vinculados (apertura y cierre)
         for p in productos:
             for m in p.maneos:
                 eventos.append({
@@ -1212,9 +1225,191 @@ def trazabilidad():
                     'badge_color': 'bg-info text-dark',
                     'detalles': {
                         'Local Receptor': m.local_vecino,
+                        'Precio Maneo': f"${float(m.precio_maneo or 0):,.0f}".replace(',', '.') if m.precio_maneo is not None else 'Sugerido',
                         'Estado': m.estado,
                         'Fecha Préstamo': m.fecha_prestamo.strftime('%d/%m/%Y %H:%M') if m.fecha_prestamo else 'N/A',
                         'Fecha Resolución': m.fecha_resolucion.strftime('%d/%m/%Y %H:%M') if m.fecha_resolucion else 'Pendiente'
+                    }
+                })
+                if m.fecha_resolucion and m.estado in ('FACTURADO', 'DEVUELTO'):
+                    eventos.append({
+                        'tipo': 'MANEO_CIERRE',
+                        'titulo': f'Resolución de Maneo: {m.estado} ({m.local_vecino})',
+                        'fecha': m.fecha_resolucion,
+                        'icono': 'fa-solid fa-check-double text-success' if m.estado == 'FACTURADO' else 'fa-solid fa-rotate-left text-secondary',
+                        'badge_color': 'bg-success text-white' if m.estado == 'FACTURADO' else 'bg-secondary text-white',
+                        'detalles': {
+                            'Local': m.local_vecino,
+                            'Resultado': m.estado,
+                            'Cantidad': m.cantidad
+                        }
+                    })
+
+        # 5. Buscar Soporte Técnico (ingreso y salida)
+        soportes_q = SoporteTecnico.query.filter(
+            or_(
+                SoporteTecnico.product_id.in_(p_ids) if p_ids else False,
+                SoporteTecnico.imei.ilike(f"%{clean_imei}%")
+            )
+        ).all()
+        soportes_vistos = set()
+        for s in soportes_q:
+            if s.id in soportes_vistos:
+                continue
+            soportes_vistos.add(s.id)
+            eventos.append({
+                'tipo': 'SOPORTE_INGRESO',
+                'titulo': f'Envío a Soporte Técnico (Orden #{s.id})',
+                'fecha': s.fecha_ingreso,
+                'icono': 'fa-solid fa-screwdriver-wrench text-primary',
+                'badge_color': 'bg-primary text-white',
+                'detalles': {
+                    'Orden': f"#{s.id}",
+                    'Origen': (s.origen or 'inventario').upper(),
+                    'Técnico Encargado': s.tecnico_nombre,
+                    'Asesor Responsable': s.asesor_nombre or 'N/A',
+                    'Tipo de Arreglo': s.tipo_arreglo or 'General',
+                    'Falla Reportada': s.falla_reportada,
+                    'Estado Actual': s.estado
+                }
+            })
+            if s.fecha_salida or s.estado == 'DEVUELTO':
+                eventos.append({
+                    'tipo': 'SOPORTE_SALIDA',
+                    'titulo': f'Salida de Soporte Técnico (Orden #{s.id})',
+                    'fecha': s.fecha_salida or s.fecha_ingreso,
+                    'icono': 'fa-solid fa-circle-check text-success',
+                    'badge_color': 'bg-success text-white',
+                    'detalles': {
+                        'Orden': f"#{s.id}",
+                        'Técnico': s.tecnico_nombre,
+                        'Diagnóstico': s.diagnostico or 'Sin notas',
+                        'Solución / Trabajo': s.trabajo_realizado or 'Sin notas',
+                        'Costo Reparación': f"${float(s.costo_reparacion or 0):,.0f}".replace(',', '.'),
+                        'Finalizado Por': s.resuelto_por.nombre if s.resuelto_por else 'N/A'
+                    }
+                })
+
+        # 6. Buscar Garantías (como equipo reportado o como equipo entregado en cambio)
+        from models import Warranty
+        garantias_q = Warranty.query.filter(
+            or_(
+                Warranty.product_id.in_(p_ids) if p_ids else False,
+                Warranty.replacement_product_id.in_(p_ids) if p_ids else False,
+                Warranty.nombre_manual.ilike(f"%{clean_imei}%")
+            )
+        ).all()
+        for w in garantias_q:
+            cliente_g = w.sale.cliente.nombre if w.sale and w.sale.cliente else 'N/A'
+            if (w.product_id in p_ids) or (w.nombre_manual and clean_imei.lower() in w.nombre_manual.lower()):
+                eventos.append({
+                    'tipo': 'GARANTIA',
+                    'titulo': f'Ingreso a Garantía (Orden #{w.id})',
+                    'fecha': w.created_at,
+                    'icono': 'fa-solid fa-shield-halved text-danger',
+                    'badge_color': 'bg-danger text-white',
+                    'sale_id': w.sale_id,
+                    'warranty_id': w.id,
+                    'detalles': {
+                        'Garantía': f"#{w.id}",
+                        'Factura Origen': f"#{w.sale_id}",
+                        'Cliente': cliente_g,
+                        'Motivo (Falla)': w.reason,
+                        'Estado': w.estado_actual,
+                        'Devuelto a Inventario': 'SÍ' if w.devuelto_inventario else 'NO',
+                        'Equipo Cambio': f"{w.replacement_product.nombre} ({w.replacement_product.imei or 'S/N'})" if w.replacement_product else 'Ninguno',
+                        'Notas Admin': w.admin_notes or 'Sin notas'
+                    }
+                })
+            if w.replacement_product_id and w.replacement_product_id in p_ids:
+                eventos.append({
+                    'tipo': 'GARANTIA_CAMBIO',
+                    'titulo': f'Entregado como Cambio de Garantía (#{w.id})',
+                    'fecha': w.created_at,
+                    'icono': 'fa-solid fa-right-left text-success',
+                    'badge_color': 'bg-success text-white',
+                    'sale_id': w.cambio_sale_id or w.sale_id,
+                    'warranty_id': w.id,
+                    'detalles': {
+                        'Garantía': f"#{w.id}",
+                        'Cliente': cliente_g,
+                        'Equipo Original Garantía': w.product.nombre if w.product else (w.nombre_manual or 'N/A'),
+                        'Excedente Cobrado': f"${float(w.excedente_cobrado or 0):,.0f}".replace(',', '.'),
+                        'Factura Excedente': f"#{w.cambio_sale_id}" if w.cambio_sale_id else 'Sin excedente'
+                    }
+                })
+
+        # 7. Buscar Cambios de Celulares (salidas, devoluciones e ingresos)
+        cambios_q = CambioCelular.query.filter(
+            or_(
+                CambioCelular.product_id.in_(p_ids) if p_ids else False,
+                CambioCelular.nuevo_product_id.in_(p_ids) if p_ids else False
+            )
+        ).all()
+        for cmb in cambios_q:
+            if cmb.product_id in p_ids:
+                eventos.append({
+                    'tipo': 'CAMBIO_SALIDA',
+                    'titulo': f'Salida en Cambio (Cambio #{cmb.id})',
+                    'fecha': cmb.fecha_registro,
+                    'icono': 'fa-solid fa-right-left text-warning',
+                    'badge_color': 'bg-warning text-dark',
+                    'detalles': {
+                        'Cambio': f"#{cmb.id}",
+                        'Persona Receptora': cmb.persona_nombre,
+                        'Documento': cmb.persona_documento or 'N/A',
+                        'Teléfono': cmb.persona_telefono or 'N/A',
+                        'Estado': cmb.estado,
+                        'Registrado Por': cmb.usuario.nombre if cmb.usuario else 'N/A',
+                        'Observaciones': cmb.observaciones or 'Sin notas'
+                    }
+                })
+                if cmb.fecha_resolucion and cmb.estado in ('DEVUELTO', 'COMPLETADO'):
+                    eventos.append({
+                        'tipo': 'CAMBIO_RESOLUCION',
+                        'titulo': f'Resolución Cambio #{cmb.id}: {cmb.estado}',
+                        'fecha': cmb.fecha_resolucion,
+                        'icono': 'fa-solid fa-rotate-left text-primary' if cmb.estado == 'DEVUELTO' else 'fa-solid fa-check text-success',
+                        'badge_color': 'bg-primary text-white' if cmb.estado == 'DEVUELTO' else 'bg-success text-white',
+                        'detalles': {
+                            'Resultado': 'Devuelto al Inventario' if cmb.estado == 'DEVUELTO' else 'Completado con otro equipo',
+                            'Equipo Recibido': f"{cmb.nuevo_producto.nombre} (IMEI: {cmb.nuevo_producto.imei or 'N/A'})" if cmb.nuevo_producto else 'N/A',
+                            'Resuelto Por': cmb.resuelto_por.nombre if cmb.resuelto_por else 'N/A'
+                        }
+                    })
+            if cmb.nuevo_product_id and cmb.nuevo_product_id in p_ids:
+                eventos.append({
+                    'tipo': 'CAMBIO_INGRESO',
+                    'titulo': f'Ingreso al Inventario por Cambio #{cmb.id}',
+                    'fecha': cmb.fecha_resolucion or cmb.fecha_registro,
+                    'icono': 'fa-solid fa-box-open text-success',
+                    'badge_color': 'bg-success text-white',
+                    'detalles': {
+                        'Cambio Origen': f"#{cmb.id}",
+                        'Persona': cmb.persona_nombre,
+                        'Equipo Entregado': cmb.producto.nombre if cmb.producto else 'N/A',
+                        'Recibido Por': cmb.resuelto_por.nombre if cmb.resuelto_por else 'N/A'
+                    }
+                })
+
+        # 8. Buscar Reingresos, Ajustes y Movimientos de Stock (StockAdjustment)
+        if p_ids:
+            from models import User
+            ajustes_q = StockAdjustment.query.filter(StockAdjustment.product_id.in_(p_ids)).all()
+            for aj in ajustes_q:
+                adm = User.query.get(aj.admin_id) if aj.admin_id else None
+                es_reingreso = any(k in (aj.tipo_movimiento or '').lower() for k in ['reingreso', 'devoluc', 'anulac', 'retorno', 'ingreso'])
+                eventos.append({
+                    'tipo': 'REINGRESO' if es_reingreso else 'MOVIMIENTO_STOCK',
+                    'titulo': aj.tipo_movimiento or 'Movimiento de Stock',
+                    'fecha': aj.fecha_ajuste,
+                    'icono': 'fa-solid fa-rotate-left text-info' if es_reingreso else 'fa-solid fa-sliders text-secondary',
+                    'badge_color': 'bg-info text-dark' if es_reingreso else 'bg-secondary text-white',
+                    'detalles': {
+                        'Movimiento': aj.tipo_movimiento or 'Ajuste',
+                        'Stock Anterior': aj.stock_anterior,
+                        'Stock Nuevo': aj.stock_nuevo,
+                        'Responsable': adm.nombre if adm else 'Sistema'
                     }
                 })
 
