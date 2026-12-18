@@ -4,6 +4,40 @@
 
 {% block content %}
 <style>
+    .soporte-kpi-card {
+        background: radial-gradient(circle at 10% 10%, #FFFFFF 0%, #FAF8F5 100%);
+        border-radius: 18px;
+        border: 1.5px solid rgba(226, 215, 205, 0.75);
+        box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(217, 22, 22, 0.02);
+        padding: 1.15rem 1.25rem;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.25s cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+    .soporte-kpi-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(217, 22, 22, 0.35);
+        box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.09);
+    }
+    .soporte-kpi-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2.5px;
+        background: linear-gradient(90deg, rgba(217, 22, 22, 0.7), rgba(217, 22, 22, 0.15) 55%, transparent 100%);
+    }
+    .soporte-kpi-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+        flex-shrink: 0;
+    }
     .saas-search-pill {
         background: #ffffff;
         border-radius: 9999px;
@@ -51,57 +85,74 @@
 
     <!-- KPIs -->
     <div class="row g-3 mb-4">
-        <div class="col-xl-3 col-md-6 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <div class="text-muted extra-small fw-bold text-uppercase">Equipos en Soporte</div>
-                        <div class="fs-3 fw-bolder text-warning">{{ en_soporte|length }}</div>
-                    </div>
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-warning-subtle text-warning" style="width: 46px; height: 46px;">
-                        <i class="fa-solid fa-screwdriver-wrench fs-5"></i>
+        <div class="col-xl-3 col-md-6 col-sm-6 col-12">
+            <div class="soporte-kpi-card saas-kpi-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.55px;">Equipos en Soporte</span>
+                    <span class="soporte-kpi-icon bg-warning-subtle text-warning border border-warning-subtle">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="fs-2 text-warning lh-1 mb-2" style="font-weight: 850; letter-spacing: -0.7px;">{{ en_soporte|length }}</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">
+                        <i class="fa-solid fa-wrench me-1 text-warning"></i>Activos en taller ahora
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-xl-3 col-md-6 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <div class="text-muted extra-small fw-bold text-uppercase">Devueltos / Finalizados</div>
-                        <div class="fs-3 fw-bolder text-success">{{ total_finalizados_count }}</div>
-                    </div>
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-success-subtle text-success" style="width: 46px; height: 46px;">
-                        <i class="fa-solid fa-check-double fs-5"></i>
+
+        <div class="col-xl-3 col-md-6 col-sm-6 col-12">
+            <div class="soporte-kpi-card saas-kpi-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.55px;">Devueltos / Finalizados</span>
+                    <span class="soporte-kpi-icon bg-success-subtle text-success border border-success-subtle">
+                        <i class="fa-solid fa-check-double"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="fs-2 text-success lh-1 mb-2" style="font-weight: 850; letter-spacing: -0.7px;">{{ total_finalizados_count }}</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">
+                        <i class="fa-solid fa-boxes-packing me-1 text-success"></i>Enviados a inventario
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-xl-3 col-md-6 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-muted extra-small fw-bold text-uppercase">Histórico Servicio Técnico</div>
-                        <div class="fs-3 fw-bolder text-danger text-truncate" title="Total invertido en reparaciones: ${{ gasto_historico_total|cop }}">${{ gasto_historico_total|cop }}</div>
-                        <div class="extra-small text-muted mt-0.5 text-truncate">
-                            Finalizados: <strong>${{ gasto_finalizados|cop }}</strong> · En curso: <strong>${{ gasto_en_curso|cop }}</strong>
-                        </div>
-                    </div>
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-danger-subtle text-danger flex-shrink-0" style="width: 46px; height: 46px;">
-                        <i class="fa-solid fa-coins fs-5"></i>
+
+        <div class="col-xl-3 col-md-6 col-sm-6 col-12">
+            <div class="soporte-kpi-card saas-kpi-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.55px;">Histórico Servicio Técnico</span>
+                    <span class="soporte-kpi-icon bg-danger-subtle text-danger border border-danger-subtle">
+                        <i class="fa-solid fa-coins"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="fs-2 text-danger lh-1 mb-2 text-truncate" style="font-weight: 850; letter-spacing: -0.7px;" title="Total gastado en reparaciones: ${{ gasto_historico_total|cop }}">${{ gasto_historico_total|cop }}</div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 text-muted" style="font-size: 0.74rem; line-height: 1.3;">
+                        <span class="badge bg-light text-dark border rounded-pill px-2 py-1 fw-semibold">
+                            Finalizados: <strong class="text-success">${{ gasto_finalizados|cop }}</strong>
+                        </span>
+                        <span class="badge bg-light text-dark border rounded-pill px-2 py-1 fw-semibold">
+                            En curso: <strong class="text-warning">${{ gasto_en_curso|cop }}</strong>
+                        </span>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-xl-3 col-md-6 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <div class="text-muted extra-small fw-bold text-uppercase">Técnicos Registrados</div>
-                        <div class="fs-3 fw-bolder text-primary">{{ tecnicos_activos|length }}</div>
-                    </div>
-                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-primary-subtle text-primary" style="width: 46px; height: 46px;">
-                        <i class="fa-solid fa-users-gear fs-5"></i>
+
+        <div class="col-xl-3 col-md-6 col-sm-6 col-12">
+            <div class="soporte-kpi-card saas-kpi-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.55px;">Técnicos Registrados</span>
+                    <span class="soporte-kpi-icon bg-primary-subtle text-primary border border-primary-subtle">
+                        <i class="fa-solid fa-users-gear"></i>
+                    </span>
+                </div>
+                <div>
+                    <div class="fs-2 text-primary lh-1 mb-2" style="font-weight: 850; letter-spacing: -0.7px;">{{ tecnicos_activos|length }}</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">
+                        <i class="fa-solid fa-user-check me-1 text-primary"></i>Especialistas activos
                     </div>
                 </div>
             </div>
