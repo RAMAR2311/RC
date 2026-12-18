@@ -133,9 +133,12 @@
 
         <!-- Buscador de productos -->
         <div class="mb-4">
-            <div class="input-group input-group-lg shadow-sm rounded-pill border">
+            <div class="input-group input-group-lg shadow-sm rounded-pill border overflow-hidden">
                 <span class="input-group-text bg-white border-0 ps-4"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                <input type="text" id="productSearch" class="form-control border-0 bg-white shadow-none ps-2" placeholder="Buscar producto por nombre, SKU o IMEI..." style="border-radius: 0 50px 50px 0;">
+                <input type="text" id="productSearch" class="form-control border-0 bg-white shadow-none ps-2" placeholder="Buscar producto por nombre, SKU o IMEI...">
+                <button type="button" class="btn bg-white border-0 text-danger pe-4" data-imei-scan data-imei-target="#productSearch" data-imei-mode="search" title="Escanear IMEI / Código con cámara">
+                    <i class="fa-solid fa-camera fs-5"></i>
+                </button>
             </div>
         </div>
 
@@ -462,11 +465,21 @@
                 <div class="row mb-3">
                     <div class="col-md-6 mb-2">
                         <label class="form-label small fw-bold">IMEI 1 *</label>
-                        <input type="text" id="retoma_imei1" class="form-control bg-light" required>
+                        <div class="input-group">
+                            <input type="text" id="retoma_imei1" class="form-control bg-light" required>
+                            <button type="button" class="btn btn-outline-danger" data-imei-scan data-imei-target="#retoma_imei1" data-imei-mode="strict" title="Escanear IMEI 1">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="col-md-6 mb-2">
                         <label class="form-label small fw-bold">IMEI 2 (Opcional)</label>
-                        <input type="text" id="retoma_imei2" class="form-control bg-light">
+                        <div class="input-group">
+                            <input type="text" id="retoma_imei2" class="form-control bg-light">
+                            <button type="button" class="btn btn-outline-secondary" data-imei-scan data-imei-target="#retoma_imei2" data-imei-mode="strict" title="Escanear IMEI 2">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <!-- Fila 4: Valor de Retoma -->
@@ -629,11 +642,21 @@
                     <div class="row mb-3">
                         <div class="col-md-6 mb-2">
                             <label class="form-label small fw-bold">IMEI 1 (Obligatorio)</label>
-                            <input type="text" name="imei" class="form-control" required>
+                            <div class="input-group">
+                                <input type="text" name="imei" id="extModalImei1" class="form-control" required>
+                                <button type="button" class="btn btn-outline-danger" data-imei-scan data-imei-target="#extModalImei1" data-imei-mode="strict" title="Escanear IMEI 1">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="col-md-6 mb-2">
                             <label class="form-label small fw-bold">IMEI 2</label>
-                            <input type="text" name="imei2" class="form-control">
+                            <div class="input-group">
+                                <input type="text" name="imei2" id="extModalImei2" class="form-control">
+                                <button type="button" class="btn btn-outline-secondary" data-imei-scan data-imei-target="#extModalImei2" data-imei-mode="strict" title="Escanear IMEI 2">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <div class="row mb-3 bg-light p-2 rounded">

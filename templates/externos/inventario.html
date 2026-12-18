@@ -180,6 +180,9 @@
         <input type="text" id="searchInput" name="q" class="form-control ps-1"
                placeholder="Buscar por IMEI, Marca, Modelo o Proveedor..."
                value="{{ q }}">
+        <button type="button" class="btn btn-sm btn-link text-danger px-2" data-imei-scan data-imei-target="#searchInput" data-imei-mode="search" data-imei-submit="true" title="Escanear IMEI con cámara">
+            <i class="fa-solid fa-camera"></i>
+        </button>
         {% if q %}
         <a href="{{ url_for('externos_bp.inventario') }}" class="btn btn-sm btn-link text-muted p-0 me-2" title="Limpiar búsqueda"><i class="fa-solid fa-xmark"></i></a>
         {% endif %}

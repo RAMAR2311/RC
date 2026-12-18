@@ -239,10 +239,13 @@
                        id="inputIMEI" 
                        name="imei" 
                        class="form-control imei-input-field" 
-                       placeholder="Pasa la pistola lectora de código de barras o escribe el IMEI..." 
+                       placeholder="Pasa la pistola lectora, usa la cámara o escribe el IMEI..." 
                        value="{{ imei or '' }}" 
                        autofocus 
                        required>
+                <button type="button" class="btn btn-outline-danger border-0 px-3 d-flex align-items-center justify-content-center" data-imei-scan data-imei-target="#inputIMEI" data-imei-mode="strict" data-imei-submit="true" title="Escanear IMEI con cámara">
+                    <i class="fa-solid fa-camera fs-5"></i>
+                </button>
                 <button type="submit" class="btn btn-consultar-imei">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <span>Consultar Historial</span>

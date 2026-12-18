@@ -48,11 +48,21 @@
                 <div class="row mb-4">
                     <div class="col-md-6 mb-3">
                         <label class="form-label fw-bold small text-muted text-uppercase">IMEI 1 (Obligatorio)</label>
-                        <input type="text" name="imei" class="form-control bg-light" value="{{ celular.imei if celular else '' }}" placeholder="Ingresa el IMEI de 15 dígitos" required>
+                        <div class="input-group">
+                            <input type="text" name="imei" id="extFormImei1" class="form-control bg-light" value="{{ celular.imei if celular else '' }}" placeholder="Ingresa el IMEI de 15 dígitos" required>
+                            <button type="button" class="btn btn-outline-danger" data-imei-scan data-imei-target="#extFormImei1" data-imei-mode="strict" title="Escanear IMEI 1">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="col-md-6 mb-3">
                         <label class="form-label fw-bold small text-muted text-uppercase">IMEI 2 (Opcional)</label>
-                        <input type="text" name="imei2" class="form-control bg-light" value="{{ celular.imei2 if celular else '' }}" placeholder="Segundo IMEI (si es dual SIM)">
+                        <div class="input-group">
+                            <input type="text" name="imei2" id="extFormImei2" class="form-control bg-light" value="{{ celular.imei2 if celular else '' }}" placeholder="Segundo IMEI (si es dual SIM)">
+                            <button type="button" class="btn btn-outline-secondary" data-imei-scan data-imei-target="#extFormImei2" data-imei-mode="strict" title="Escanear IMEI 2">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 

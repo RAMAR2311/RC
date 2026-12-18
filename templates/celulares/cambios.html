@@ -284,6 +284,9 @@
                         <div class="input-group mb-2">
                             <span class="input-group-text bg-light border-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
                             <input type="text" id="buscarCelularActivo" class="form-control bg-light border-0 py-2" placeholder="Filtrar por marca, modelo, IMEI o color..." oninput="filtrarCelularesActivos()">
+                            <button type="button" class="btn btn-light border-0 text-danger px-3" data-imei-scan data-imei-target="#buscarCelularActivo" data-imei-mode="search" title="Escanear IMEI con cámara">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
                         </div>
                         <div id="listaCelularesActivos" class="border rounded-3 p-2 bg-light" style="max-height: 220px; overflow-y: auto;">
                             {% for c in celulares_activos %}
@@ -450,11 +453,21 @@
                     <div class="row g-3 mb-4">
                         <div class="col-md-6 col-12">
                             <label class="form-label fw-bold small text-uppercase text-secondary">IMEI 1 (Obligatorio) <span class="text-danger">*</span></label>
-                            <input type="text" name="imei" class="form-control font-monospace fw-bold" style="letter-spacing: 1px;" placeholder="15 dígitos numéricos" required>
+                            <div class="input-group">
+                                <input type="text" name="imei" id="cambioImei1" class="form-control font-monospace fw-bold" style="letter-spacing: 1px;" placeholder="15 dígitos numéricos" required>
+                                <button type="button" class="btn btn-outline-danger" data-imei-scan data-imei-target="#cambioImei1" data-imei-mode="strict" title="Escanear IMEI 1 con cámara">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="col-md-6 col-12">
                             <label class="form-label fw-bold small text-uppercase text-secondary">IMEI 2 (Opcional - Dual SIM)</label>
-                            <input type="text" name="imei2" class="form-control font-monospace" style="letter-spacing: 1px;" placeholder="Segundo IMEI (si aplica)">
+                            <div class="input-group">
+                                <input type="text" name="imei2" id="cambioImei2" class="form-control font-monospace" style="letter-spacing: 1px;" placeholder="Segundo IMEI (si aplica)">
+                                <button type="button" class="btn btn-outline-secondary" data-imei-scan data-imei-target="#cambioImei2" data-imei-mode="strict" title="Escanear IMEI 2 con cámara">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 

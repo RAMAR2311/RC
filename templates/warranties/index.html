@@ -57,7 +57,10 @@
                 <form method="GET" action="{{ url_for('warranties_bp.index') }}" class="d-flex align-items-center gap-2">
                     <div class="input-group input-group-sm" style="min-width: 280px;">
                         <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
-                        <input type="text" name="q" value="{{ q or '' }}" class="form-control bg-light border-start-0" placeholder="IMEI, # Factura, # Garantía o cliente..." aria-label="Buscar garantía">
+                        <input type="text" name="q" id="searchInputGarantias" value="{{ q or '' }}" class="form-control bg-light border-start-0" placeholder="IMEI, # Factura, # Garantía o cliente..." aria-label="Buscar garantía">
+                        <button type="button" class="btn btn-light border text-danger px-2.5" data-imei-scan data-imei-target="#searchInputGarantias" data-imei-mode="search" data-imei-submit="true" title="Escanear IMEI con cámara">
+                            <i class="fa-solid fa-camera"></i>
+                        </button>
                         <button type="submit" class="btn btn-dark fw-bold px-3">Buscar</button>
                     </div>
                     {% if q %}
@@ -469,6 +472,9 @@
                         <div class="input-group">
                             <span class="input-group-text bg-light border-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
                             <input type="text" id="buscarCelularCambio" class="form-control bg-light border-0 py-2 fw-medium" placeholder="Buscar por marca, modelo, IMEI, memoria o color..." oninput="filtrarCelularesCambio()">
+                            <button type="button" class="btn btn-light border-0 text-danger px-3" data-imei-scan data-imei-target="#buscarCelularCambio" data-imei-mode="search" title="Escanear IMEI con cámara">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
                         </div>
                     </div>
 

@@ -305,6 +305,16 @@ def create_app():
             except Exception:
                 db.session.rollback()
 
+    @app.route('/sw.js')
+    def service_worker():
+        from flask import send_from_directory, make_response
+        resp = make_response(
+            send_from_directory(os.path.join(app.root_path, 'static'), 'sw.js', mimetype='application/javascript')
+        )
+        resp.headers['Service-Worker-Allowed'] = '/'
+        resp.headers['Cache-Control'] = 'no-cache'
+        return resp
+
     return app
 
 if __name__ == '__main__':

@@ -1822,6 +1822,62 @@
     </script>
     {% endif %}
 
+    <!-- Modal Global Escáner IMEI / Código de Barras (Cámara PWA y Navegador) -->
+    <div class="modal fade" id="modalEscanerIMEI" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header bg-dark text-white border-0 py-3 px-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-camera text-danger fs-5"></i>
+                        <div>
+                            <h6 class="modal-title fw-bold mb-0">Escanear IMEI / Código</h6>
+                            <small class="text-white-50" style="font-size: 0.72rem;">Código de barras de caja o *#06#</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="position-relative bg-black rounded-4 overflow-hidden shadow-sm" style="min-height: 240px;">
+                        <video id="imeiScannerVideo" playsinline muted autoplay class="w-100 d-block" style="max-height: 52vh; object-fit: cover;"></video>
+                        <!-- Guía visual de enfoque -->
+                        <div class="position-absolute top-50 start-50 translate-middle pointer-events-none" style="width: 78%; height: 42%; border: 2px solid rgba(220, 38, 38, 0.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); pointer-events: none;">
+                            <div style="position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #ef4444; box-shadow: 0 0 8px #ef4444;"></div>
+                        </div>
+                    </div>
+
+                    <div id="imeiScannerStatus" class="small text-muted text-center mt-2">
+                        Iniciando cámara...
+                    </div>
+
+                    <div id="imeiScannerWarning" class="alert alert-warning border-0 rounded-3 mt-2 mb-0 py-2 px-3 small d-none">
+                        <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i> Código leído: <span id="imeiScannerWarnCode" class="font-monospace"></span></div>
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <span>No parece un IMEI de 15 dígitos. Apunta al código del IMEI.</span>
+                            <button type="button" id="btnScannerUsarCodigo" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold flex-shrink-0">Usar</button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+                        <button type="button" id="btnToggleTorch" class="btn btn-sm btn-outline-light bg-dark text-white rounded-pill px-3 fw-semibold d-none">
+                            <i class="fa-solid fa-bolt me-1"></i>Linterna
+                        </button>
+                        <button type="button" id="btnSwitchCamera" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold d-none">
+                            <i class="fa-solid fa-camera-rotate me-1"></i>Cambiar Cámara
+                        </button>
+                        <label for="imeiScannerFileInput" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold mb-0" style="cursor: pointer;">
+                            <i class="fa-solid fa-image me-1"></i>Tomar Foto (Cerca)
+                        </label>
+                        <input type="file" id="imeiScannerFileInput" accept="image/*" capture="environment" class="d-none">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light py-2.5 px-4">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-bold" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/imei_scanner.js') }}?v=1"></script>
 </body>
 </html>
 

@@ -1,11 +1,13 @@
-const CACHE_NAME = 'redcover-app-v4';
+const CACHE_NAME = 'redcover-app-v5';
 const ASSETS_TO_CACHE = [
     '/static/manifest.json',
     '/static/img/redcover.png',
     '/static/favicon.ico',
+    '/static/js/imei_scanner.js',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
     'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css',
-    'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js'
+    'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js',
+    'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -56,7 +58,7 @@ self.addEventListener('fetch', (event) => {
                 return cachedResponse;
             }
             return fetch(event.request).then((response) => {
-                if (response && response.status === 200 && response.type === 'basic') {
+                if (response && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
                     const responseClone = response.clone();
                     caches.open(CACHE_NAME).then((cache) => {
                         cache.put(event.request, responseClone).catch(() => {});

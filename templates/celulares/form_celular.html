@@ -65,6 +65,15 @@
         outline: none;
         background-color: #FFFFFF;
     }
+    .input-group > .form-control-saas {
+        width: 1% !important;
+        border-top-right-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+    }
+    .input-group > .btn {
+        border-top-right-radius: 12px !important;
+        border-bottom-right-radius: 12px !important;
+    }
 
     .pricing-box-saas {
         background: #F8FAFC;
@@ -257,11 +266,21 @@
                 <div class="row g-3 mb-4">
                     <div class="col-md-6 col-12">
                         <label class="form-label-saas">IMEI 1 (Obligatorio) <span class="text-danger">*</span></label>
-                        <input type="text" name="imei" class="form-control-saas font-monospace fw-bold" style="letter-spacing: 1px;" value="{{ celular.imei if celular else '' }}" placeholder="15 dígitos numéricos" required>
+                        <div class="input-group">
+                            <input type="text" name="imei" id="formCelularImei1" class="form-control form-control-saas font-monospace fw-bold" style="letter-spacing: 1px;" value="{{ celular.imei if celular else '' }}" placeholder="15 dígitos numéricos" required>
+                            <button type="button" class="btn btn-outline-danger" data-imei-scan data-imei-target="#formCelularImei1" data-imei-mode="strict" title="Escanear IMEI 1 con cámara">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="col-md-6 col-12">
                         <label class="form-label-saas">IMEI 2 (Opcional - Dual SIM)</label>
-                        <input type="text" name="imei2" class="form-control-saas font-monospace" style="letter-spacing: 1px;" value="{{ celular.imei2 if celular else '' }}" placeholder="Segundo IMEI (si aplica)">
+                        <div class="input-group">
+                            <input type="text" name="imei2" id="formCelularImei2" class="form-control form-control-saas font-monospace" style="letter-spacing: 1px;" value="{{ celular.imei2 if celular else '' }}" placeholder="Segundo IMEI (si aplica)">
+                            <button type="button" class="btn btn-outline-secondary" data-imei-scan data-imei-target="#formCelularImei2" data-imei-mode="strict" title="Escanear IMEI 2 con cámara">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
