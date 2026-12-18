@@ -648,8 +648,8 @@ def venta():
         # Descontar stock
         celular.cantidad_stock -= 1
 
-        # Registrar factura al proveedor si corresponde
-        if celular.proveedor:
+        # Registrar factura al proveedor si corresponde (omitido para carga masiva de celulares)
+        if celular.genera_factura_proveedor_auto:
             from models import Provider, ProviderInvoice
             provider_obj = Provider.query.filter(Provider.nombre.ilike(celular.proveedor.strip())).first()
             if provider_obj and celular.precio_costo and float(celular.precio_costo) > 0:
@@ -985,7 +985,7 @@ def importar_excel():
                 nombre_completo = f"{tipo_disp} {marca} {referencia} {color} {memoria}".strip()
             else:
                 nombre_completo = f"{marca} {referencia} {color} {memoria}".strip()
-            sku_base = f"CEL-{datetime.now().strftime('%Y%m%d%H%M%S%f')}-{index}"
+            sku_base = f"CELM-{datetime.now().strftime('%Y%m%d%H%M%S%f')}-{index}"
             
             nuevo = Product(
                 nombre=nombre_completo,

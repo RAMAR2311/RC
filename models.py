@@ -130,6 +130,28 @@ class Product(db.Model):
                 return s
         return None
 
+    @property
+    def es_carga_masiva_celulares(self):
+        """True si el celular fue ingresado mediante carga masiva por Excel."""
+        if self.tipo_inventario != 'celulares':
+            return False
+        sku = (self.sku or '').strip()
+        if sku.startswith('CELM-'):
+            return True
+        import re
+        return bool(re.match(r'^CEL-\d{20}-\d+$', sku))
+
+    @property
+    def genera_factura_proveedor_auto(self):
+        """Determina si al vender este producto debe generarse deuda automática al proveedor."""
+        return bool(
+            self.proveedor
+            and self.tipo_inventario in ('celulares', 'externos')
+            and self.precio_costo
+            and float(self.precio_costo) > 0
+            and not self.es_carga_masiva_celulares
+        )
+
 class ProductVariant(db.Model):
     __tablename__ = 'product_variants'
 

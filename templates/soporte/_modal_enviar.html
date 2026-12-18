@@ -217,5 +217,9 @@
         form.querySelectorAll('.format-price-soporte-envio').forEach(inp => {
             inp.value = inp.value.replace(/\D/g, '') || '0';
         });
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+            setTimeout(() => { btn.disabled = true; }, 0);
+        }
     }
 </script>

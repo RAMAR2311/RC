@@ -207,8 +207,8 @@ def procesar_venta():
                 db.session.add(detalle)
                 db.session.flush() # Importante para tener el id de la venta si se quisiera, pero ya lo tenemos en nueva_venta.id
                 
-                # Facturación automática al proveedor para productos asociados a un proveedor
-                if producto.proveedor and producto.tipo_inventario in ['celulares', 'externos']:
+                # Facturación automática al proveedor para productos asociados (omitido para carga masiva de celulares)
+                if producto.genera_factura_proveedor_auto:
                     provider_obj = Provider.query.filter(Provider.nombre.ilike(producto.proveedor.strip())).first()
                     if provider_obj and producto.precio_costo and producto.precio_costo > 0:
                         from models import ProviderInvoice

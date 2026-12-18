@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_required, current_user
+from sqlalchemy import or_, func
 from decimal import Decimal
 from datetime import datetime
 from decorators import admin_required
@@ -9,6 +10,7 @@ from models import (
 )
 
 soporte_bp = Blueprint('soporte_bp', __name__)
+ACTIVE_SOPORTE_STATES = ('EN_SOPORTE', 'EN_REPARACION', 'LISTO', 'NO_REPARABLE')
 
 
 def _acceso_soporte():
@@ -22,13 +24,66 @@ def index():
         flash('Acceso denegado.', 'danger')
         return redirect(url_for('index'))
 
-    en_soporte = SoporteTecnico.query.filter(
-        SoporteTecnico.estado.in_(['EN_SOPORTE', 'EN_REPARACION', 'LISTO', 'NO_REPARABLE'])
-    ).order_by(SoporteTecnico.fecha_ingreso.desc()).all()
+    q = request.args.get('q', '').strip()
+    tab_param = request.args.get('tab', '').strip()
 
-    historial = SoporteTecnico.query.filter_by(estado='DEVUELTO').order_by(
-        SoporteTecnico.fecha_salida.desc()
-    ).limit(100).all()
+    en_soporte_q = SoporteTecnico.query.filter(
+        SoporteTecnico.estado.in_(ACTIVE_SOPORTE_STATES)
+    )
+    historial_q = SoporteTecnico.query.filter_by(estado='DEVUELTO')
+
+    if q:
+        q_like = f'%{q}%'
+        search_conds = [
+            SoporteTecnico.imei.ilike(q_like),
+            SoporteTecnico.equipo_nombre.ilike(q_like),
+            SoporteTecnico.tecnico_nombre.ilike(q_like),
+            SoporteTecnico.asesor_nombre.ilike(q_like),
+            SoporteTecnico.falla_reportada.ilike(q_like),
+            SoporteTecnico.trabajo_realizado.ilike(q_like),
+            SoporteTecnico.producto.has(or_(
+                Product.imei.ilike(q_like),
+                Product.imei2.ilike(q_like),
+                Product.nombre.ilike(q_like),
+                Product.marca.ilike(q_like),
+                Product.modelo_celular.ilike(q_like),
+            )),
+        ]
+        q_num = q.lstrip('#').strip()
+        if q_num.isdigit():
+            num_val = int(q_num)
+            if num_val <= 2147483647:
+                search_conds.extend([
+                    SoporteTecnico.id == num_val,
+                    SoporteTecnico.warranty_id == num_val,
+                    SoporteTecnico.retoma_id == num_val,
+                ])
+        filtro_busqueda = or_(*search_conds)
+        en_soporte_q = en_soporte_q.filter(filtro_busqueda)
+        historial_q = historial_q.filter(filtro_busqueda)
+
+    en_soporte = en_soporte_q.order_by(SoporteTecnico.fecha_ingreso.desc()).all()
+    historial = historial_q.order_by(SoporteTecnico.fecha_salida.desc()).limit(100).all()
+
+    if tab_param in ('activos', 'historial'):
+        active_tab = tab_param
+    elif q and len(en_soporte) == 0 and len(historial) > 0:
+        active_tab = 'historial'
+    else:
+        active_tab = 'activos'
+
+    gasto_finalizados = Decimal(str(
+        db.session.query(func.coalesce(func.sum(SoporteTecnico.costo_reparacion), 0))
+        .filter(SoporteTecnico.estado == 'DEVUELTO')
+        .scalar() or 0
+    ))
+    gasto_en_curso = Decimal(str(
+        db.session.query(func.coalesce(func.sum(SoporteTecnico.costo_reparacion), 0))
+        .filter(SoporteTecnico.estado.in_(ACTIVE_SOPORTE_STATES))
+        .scalar() or 0
+    ))
+    gasto_historico_total = gasto_finalizados + gasto_en_curso
+    total_finalizados_count = SoporteTecnico.query.filter_by(estado='DEVUELTO').count()
 
     tecnicos = Tecnico.query.order_by(Tecnico.nombre.asc()).all()
     tecnicos_activos = [t for t in tecnicos if t.activo]
@@ -40,7 +95,13 @@ def index():
         historial=historial,
         tecnicos=tecnicos,
         tecnicos_activos=tecnicos_activos,
-        asesores_activos=asesores_activos
+        asesores_activos=asesores_activos,
+        q=q,
+        active_tab=active_tab,
+        gasto_historico_total=gasto_historico_total,
+        gasto_finalizados=gasto_finalizados,
+        gasto_en_curso=gasto_en_curso,
+        total_finalizados_count=total_finalizados_count,
     )
 
 
@@ -232,18 +293,24 @@ def enviar_soporte():
                 creados += 1
 
         elif origen == 'retoma':
-            retomas = Retoma.query.filter(Retoma.id.in_(ids)).all()
+            retomas = Retoma.query.with_for_update().filter(Retoma.id.in_(ids)).all()
             for r in retomas:
                 ya_activo = SoporteTecnico.query.filter(
-                    SoporteTecnico.retoma_id == r.id,
-                    SoporteTecnico.estado.in_(['EN_SOPORTE', 'LISTO'])
+                    or_(
+                        SoporteTecnico.retoma_id == r.id,
+                        SoporteTecnico.product_id == r.producto_generado_id if r.producto_generado_id else False
+                    ),
+                    SoporteTecnico.estado.in_(ACTIVE_SOPORTE_STATES)
                 ).first()
                 if ya_activo:
                     omitidos += 1
                     continue
 
-                if r.producto_generado and r.producto_generado.cantidad_stock > 0:
-                    prod_gen = Product.query.with_for_update().get(r.producto_generado.id)
+                if r.producto_generado_id:
+                    prod_gen = Product.query.with_for_update().get(r.producto_generado_id)
+                    if prod_gen and (prod_gen.maneo_activo or prod_gen.soporte_activo):
+                        omitidos += 1
+                        continue
                     if prod_gen and prod_gen.cantidad_stock > 0:
                         stock_ant = prod_gen.cantidad_stock
                         prod_gen.cantidad_stock -= 1
@@ -277,15 +344,34 @@ def enviar_soporte():
                 creados += 1
 
         elif origen == 'garantia':
-            garantias = Warranty.query.filter(Warranty.id.in_(ids)).all()
+            garantias = Warranty.query.with_for_update().filter(Warranty.id.in_(ids)).all()
             for w in garantias:
                 ya_activo = SoporteTecnico.query.filter(
-                    SoporteTecnico.warranty_id == w.id,
-                    SoporteTecnico.estado.in_(['EN_SOPORTE', 'LISTO'])
+                    or_(
+                        SoporteTecnico.warranty_id == w.id,
+                        SoporteTecnico.product_id == w.product_id if w.product_id else False
+                    ),
+                    SoporteTecnico.estado.in_(ACTIVE_SOPORTE_STATES)
                 ).first()
                 if ya_activo:
                     omitidos += 1
                     continue
+
+                if w.product_id:
+                    prod_w = Product.query.with_for_update().get(w.product_id)
+                    if prod_w and (prod_w.maneo_activo or prod_w.soporte_activo):
+                        omitidos += 1
+                        continue
+                    if prod_w and prod_w.cantidad_stock > 0:
+                        stock_ant = prod_w.cantidad_stock
+                        prod_w.cantidad_stock -= 1
+                        db.session.add(StockAdjustment(
+                            product_id=prod_w.id,
+                            admin_id=current_user.id,
+                            tipo_movimiento=f"Envío a Soporte Técnico desde Garantía #{w.id} ({tecnico_nombre})",
+                            stock_anterior=stock_ant,
+                            stock_nuevo=prod_w.cantidad_stock
+                        ))
 
                 nombre_eq = w.product.nombre if w.product else (w.nombre_manual or f'Garantía #{w.id}')
                 imei_eq = w.product.imei if w.product and w.product.imei else None
@@ -331,6 +417,8 @@ def enviar_soporte():
 
 def _finalizar_y_devolver_orden(orden, sumar_al_costo=True):
     """Marca la orden como DEVUELTO (Historial) y envía siempre el equipo al Inventario de Celulares."""
+    if orden.estado == 'DEVUELTO':
+        return
     costo_val = Decimal(str(orden.costo_reparacion or 0))
     orden.estado = 'DEVUELTO'
     orden.fecha_salida = obtener_hora_bogota()
@@ -352,7 +440,7 @@ def _finalizar_y_devolver_orden(orden, sumar_al_costo=True):
             ))
 
     elif orden.origen == 'retoma' and orden.retoma_id:
-        ret = Retoma.query.get(orden.retoma_id)
+        ret = Retoma.query.with_for_update().get(orden.retoma_id)
         if ret:
             if sumar_al_costo and costo_val > 0:
                 ret.arreglos = Decimal(str(ret.arreglos or 0)) + costo_val
@@ -372,50 +460,55 @@ def _finalizar_y_devolver_orden(orden, sumar_al_costo=True):
                     ))
             else:
                 imei1_val = ret.imei1.strip() if ret.imei1 else None
-                if imei1_val:
-                    prod_existente = Product.query.filter_by(imei=imei1_val).first()
+                prod_existente = Product.query.with_for_update().filter_by(imei=imei1_val).first() if imei1_val else None
+                if prod_existente and prod_existente.cantidad_stock > 0:
+                    ret.producto_generado_id = prod_existente.id
+                    ret.estado = 'aprobado'
+                    orden.product_id = prod_existente.id
+                else:
                     if prod_existente and prod_existente.cantidad_stock == 0:
                         prod_existente.imei = f"{imei1_val}-OLD-{prod_existente.id}"
                         db.session.flush()
-                costo_total_ret = Decimal(str(ret.valor_retoma or 0)) + Decimal(str(ret.arreglos or 0))
-                nombre_def = f"{ret.marca or ''} {ret.modelo} {ret.color or ''} {ret.memoria or ''}".strip()
-                nuevo_prod = Product(
-                    nombre=nombre_def,
-                    sku=f"RET-{ret.id}-{obtener_hora_bogota().strftime('%Y%m%d%H%M%S')}",
-                    tipo_inventario='celulares',
-                    inventario=getattr(current_user, 'sucursal', None) or 'LOCAL 136',
-                    cantidad_stock=1,
-                    precio_costo=costo_total_ret,
-                    precio_minimo=costo_total_ret,
-                    precio_sugerido=costo_total_ret + Decimal('50000'),
-                    observacion=ret.observaciones,
-                    imei=imei1_val,
-                    imei2=ret.imei2.strip() if ret.imei2 else None,
-                    color=ret.color,
-                    bateria=ret.bateria,
-                    memoria=ret.memoria,
-                    proveedor=ret.proveedor or 'Cliente',
-                    marca=ret.marca or '',
-                    modelo_celular=ret.modelo,
-                    estado_celular='Usado'
-                )
-                db.session.add(nuevo_prod)
-                db.session.flush()
-                ret.producto_generado_id = nuevo_prod.id
-                ret.estado = 'aprobado'
-                orden.product_id = nuevo_prod.id
-                db.session.add(StockAdjustment(
-                    product_id=nuevo_prod.id,
-                    admin_id=current_user.id,
-                    tipo_movimiento=f"Ingreso a Inventario desde Soporte Técnico #{orden.id} (Retoma #{ret.id})",
-                    stock_anterior=0,
-                    stock_nuevo=1
-                ))
+                    costo_total_ret = Decimal(str(ret.valor_retoma or 0)) + Decimal(str(ret.arreglos or 0))
+                    nombre_def = f"{ret.marca or ''} {ret.modelo} {ret.color or ''} {ret.memoria or ''}".strip()
+                    nuevo_prod = Product(
+                        nombre=nombre_def,
+                        sku=f"RET-{ret.id}-{obtener_hora_bogota().strftime('%Y%m%d%H%M%S')}",
+                        tipo_inventario='celulares',
+                        inventario=getattr(current_user, 'sucursal', None) or 'LOCAL 136',
+                        cantidad_stock=1,
+                        precio_costo=costo_total_ret,
+                        precio_minimo=costo_total_ret,
+                        precio_sugerido=costo_total_ret + Decimal('50000'),
+                        observacion=ret.observaciones,
+                        imei=imei1_val,
+                        imei2=ret.imei2.strip() if ret.imei2 else None,
+                        color=ret.color,
+                        bateria=ret.bateria,
+                        memoria=ret.memoria,
+                        proveedor=ret.proveedor or 'Cliente',
+                        marca=ret.marca or '',
+                        modelo_celular=ret.modelo,
+                        estado_celular='Usado'
+                    )
+                    db.session.add(nuevo_prod)
+                    db.session.flush()
+                    ret.producto_generado_id = nuevo_prod.id
+                    ret.estado = 'aprobado'
+                    orden.product_id = nuevo_prod.id
+                    db.session.add(StockAdjustment(
+                        product_id=nuevo_prod.id,
+                        admin_id=current_user.id,
+                        tipo_movimiento=f"Ingreso a Inventario desde Soporte Técnico #{orden.id} (Retoma #{ret.id})",
+                        stock_anterior=0,
+                        stock_nuevo=1
+                    ))
 
     elif orden.origen == 'garantia' and orden.warranty_id:
-        w = Warranty.query.get(orden.warranty_id)
-        if w and w.product_id:
-            prod = Product.query.with_for_update().get(w.product_id)
+        w = Warranty.query.with_for_update().get(orden.warranty_id)
+        prod_id_target = w.product_id if (w and w.product_id) else orden.product_id
+        if prod_id_target:
+            prod = Product.query.with_for_update().get(prod_id_target)
             if prod and prod.cantidad_stock == 0 and not prod.maneo_activo:
                 stock_ant = prod.cantidad_stock
                 prod.cantidad_stock = 1
@@ -424,38 +517,53 @@ def _finalizar_y_devolver_orden(orden, sumar_al_costo=True):
                 db.session.add(StockAdjustment(
                     product_id=prod.id,
                     admin_id=current_user.id,
-                    tipo_movimiento=f"Ingreso a Inventario desde Soporte Técnico #{orden.id} (Garantía #{w.id})",
+                    tipo_movimiento=f"Ingreso a Inventario desde Soporte Técnico #{orden.id} (Garantía #{w.id if w else orden.warranty_id})",
                     stock_anterior=stock_ant,
                     stock_nuevo=1
                 ))
-            w.devuelto_inventario = True
-            resumen = f"Reparado en Soporte #{orden.id} y enviado a Inventario"
-            detalle_rep = orden.trabajo_realizado or orden.diagnostico
-            if detalle_rep:
-                resumen += f": {detalle_rep}"
-            w.admin_notes = f"{w.admin_notes} | {resumen}" if w.admin_notes else resumen
+            if w:
+                w.devuelto_inventario = True
+                resumen = f"Reparado en Soporte #{orden.id} y enviado a Inventario"
+                detalle_rep = orden.trabajo_realizado or orden.diagnostico
+                if detalle_rep:
+                    resumen += f": {detalle_rep}"
+                w.admin_notes = f"{w.admin_notes} | {resumen}" if w.admin_notes else resumen
         else:
-            nuevo_prod = Product(
-                nombre=orden.equipo_nombre,
-                sku=f"SOP-{orden.id}-{obtener_hora_bogota().strftime('%Y%m%d%H%M%S')}",
-                tipo_inventario='celulares',
-                inventario=getattr(current_user, 'sucursal', None) or 'LOCAL 136',
-                cantidad_stock=1,
-                precio_costo=costo_val,
-                precio_minimo=costo_val,
-                precio_sugerido=costo_val,
-                imei=orden.imei
-            )
-            db.session.add(nuevo_prod)
-            db.session.flush()
-            orden.product_id = nuevo_prod.id
-            db.session.add(StockAdjustment(
-                product_id=nuevo_prod.id,
-                admin_id=current_user.id,
-                tipo_movimiento=f"Ingreso a Inventario desde Soporte Técnico #{orden.id}",
-                stock_anterior=0,
-                stock_nuevo=1
-            ))
+            imei_ord = orden.imei.strip() if orden.imei else None
+            prod_existente = Product.query.with_for_update().filter_by(imei=imei_ord).first() if imei_ord else None
+            if prod_existente and prod_existente.cantidad_stock > 0:
+                orden.product_id = prod_existente.id
+                if w:
+                    w.product_id = prod_existente.id
+                    w.devuelto_inventario = True
+            else:
+                if prod_existente and prod_existente.cantidad_stock == 0:
+                    prod_existente.imei = f"{imei_ord}-OLD-{prod_existente.id}"
+                    db.session.flush()
+                nuevo_prod = Product(
+                    nombre=orden.equipo_nombre,
+                    sku=f"SOP-{orden.id}-{obtener_hora_bogota().strftime('%Y%m%d%H%M%S')}",
+                    tipo_inventario='celulares',
+                    inventario=getattr(current_user, 'sucursal', None) or 'LOCAL 136',
+                    cantidad_stock=1,
+                    precio_costo=costo_val,
+                    precio_minimo=costo_val,
+                    precio_sugerido=costo_val,
+                    imei=imei_ord
+                )
+                db.session.add(nuevo_prod)
+                db.session.flush()
+                orden.product_id = nuevo_prod.id
+                if w:
+                    w.product_id = nuevo_prod.id
+                    w.devuelto_inventario = True
+                db.session.add(StockAdjustment(
+                    product_id=nuevo_prod.id,
+                    admin_id=current_user.id,
+                    tipo_movimiento=f"Ingreso a Inventario desde Soporte Técnico #{orden.id}",
+                    stock_anterior=0,
+                    stock_nuevo=1
+                ))
 
 
 @soporte_bp.route('/actualizar/<int:id>', methods=['POST'])
@@ -465,7 +573,10 @@ def actualizar_soporte(id):
         flash('Acceso denegado.', 'danger')
         return redirect(url_for('index'))
 
-    orden = SoporteTecnico.query.get_or_404(id)
+    orden = SoporteTecnico.query.with_for_update().get_or_404(id)
+    if orden.estado == 'DEVUELTO':
+        flash('Esta orden ya fue finalizada y enviada al inventario anteriormente.', 'warning')
+        return redirect(url_for('soporte_bp.index'))
     estado = request.form.get('estado', orden.estado).strip()
     tecnico_id_str = request.form.get('tecnico_id', '').strip()
     asesor_id_str = request.form.get('asesor_id', '').strip()
@@ -519,7 +630,7 @@ def devolver_soporte(id):
         flash('Acceso denegado.', 'danger')
         return redirect(url_for('index'))
 
-    orden = SoporteTecnico.query.get_or_404(id)
+    orden = SoporteTecnico.query.with_for_update().get_or_404(id)
     if orden.estado == 'DEVUELTO':
         flash('Esta orden ya fue finalizada y devuelta.', 'warning')
         return redirect(url_for('soporte_bp.index'))

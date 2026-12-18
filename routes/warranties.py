@@ -213,6 +213,10 @@ def enviar_inventario(id):
         flash('El equipo se encuentra actualmente en un préstamo de Maneo pendiente.', 'danger')
         return redirect(url_for('warranties_bp.index'))
 
+    if producto.soporte_activo:
+        flash('El equipo se encuentra actualmente en Soporte Técnico.', 'danger')
+        return redirect(url_for('warranties_bp.index'))
+
     if producto.cantidad_stock > 0:
         flash('El equipo ya se encuentra con stock activo en el inventario.', 'warning')
         return redirect(url_for('warranties_bp.index'))

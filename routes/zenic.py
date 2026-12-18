@@ -970,8 +970,8 @@ def _w_registrar_venta(args: dict) -> dict:
                 precio_venta_final=precio,
             ))
 
-            # Facturación automática al proveedor (misma regla que el módulo de ventas)
-            if producto.proveedor and producto.tipo_inventario in ('celulares', 'externos'):
+            # Facturación automática al proveedor (omitido para carga masiva de celulares)
+            if producto.genera_factura_proveedor_auto:
                 proveedor_obj = Provider.query.filter(
                     Provider.nombre.ilike(producto.proveedor.strip())
                 ).first()

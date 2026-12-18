@@ -146,7 +146,12 @@
                                                 <i class="fa-solid fa-rotate-left me-1"></i>Devolver al Inventario
                                             </button>
                                         </form>
-                                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm" onclick="abrirModalDarOtro({{ c.id }}, '{{ (c.producto.nombre if c.producto else '')|e }}', '{{ c.persona_nombre|e }}')">
+                                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm"
+                                            data-cid="{{ c.id }}"
+                                            data-nombre="{{ (c.producto.nombre if c.producto else '')|e }}"
+                                            data-persona="{{ c.persona_nombre|e }}"
+                                            data-costo="{{ c.producto.precio_costo|int if c.producto and c.producto.precio_costo else 0 }}"
+                                            onclick="abrirModalDarOtroBtn(this)">
                                             <i class="fa-solid fa-mobile-screen-button me-1"></i>Dar otro celular
                                         </button>
                                     </div>
@@ -461,7 +466,7 @@
                         <div class="row g-3">
                             <div class="col-md-4 col-12">
                                 <label class="form-label fw-bold small text-muted text-uppercase">Costo Directo ($)</label>
-                                <input type="text" name="precio_costo" class="form-control format-price-cambio fw-bold" value="0" required>
+                                <input type="text" name="precio_costo" id="cambio_precio_costo" class="form-control format-price-cambio fw-bold" value="0" required>
                             </div>
                             <div class="col-md-4 col-12">
                                 <label class="form-label fw-bold small text-danger text-uppercase">Precio Mínimo de Venta ($)</label>
@@ -517,11 +522,22 @@
     const cMemoriaCustom = document.getElementById('cambio_memoria_custom');
     const cTipoDispositivoSelect = document.getElementById('cambio_tipo_dispositivo');
 
-    function abrirModalDarOtro(cambioId, nombreOriginal, personaNombre) {
+    function abrirModalDarOtroBtn(btn) {
+        const d = btn.dataset;
+        abrirModalDarOtro(d.cid, d.nombre || '', d.persona || '', Number(d.costo || 0));
+    }
+
+    function abrirModalDarOtro(cambioId, nombreOriginal, personaNombre, costoOriginal = 0) {
         const form = document.getElementById('formDarOtroCelular');
         form.reset();
         form.action = `/celulares/cambios/dar-otro/${cambioId}`;
         document.getElementById('darOtroSubtitulo').innerText = `Cambio #${cambioId} · Entregado: ${nombreOriginal} · Persona: ${personaNombre}`;
+
+        const costoInput = document.getElementById('cambio_precio_costo');
+        const costoNum = Number(costoOriginal || 0);
+        if (costoInput) {
+            costoInput.value = costoNum > 0 ? Math.round(costoNum).toLocaleString('es-CO') : '0';
+        }
 
         cMarcaCustom.classList.add('d-none');
         cModeloCustom.classList.add('d-none');

@@ -3,6 +3,26 @@
 {% block title %}Soporte Técnico - RedCover{% endblock %}
 
 {% block content %}
+<style>
+    .saas-search-pill {
+        background: #ffffff;
+        border-radius: 9999px;
+        border: 1.5px solid #E2E8F0;
+        padding: 0.28rem 0.6rem;
+        transition: all 0.25s ease;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+    .saas-search-pill:focus-within {
+        border-color: #D91616;
+        box-shadow: 0 0 0 4px rgba(217, 22, 22, 0.12);
+    }
+    .saas-search-pill input {
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        font-size: 0.88rem;
+    }
+</style>
 <div class="container-fluid px-0 px-md-2 py-3">
     <!-- Header Principal -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -31,8 +51,8 @@
 
     <!-- KPIs -->
     <div class="row g-3 mb-4">
-        <div class="col-md-4 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+        <div class="col-xl-3 col-md-6 col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <div class="text-muted extra-small fw-bold text-uppercase">Equipos en Soporte</div>
@@ -44,12 +64,12 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+        <div class="col-xl-3 col-md-6 col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <div class="text-muted extra-small fw-bold text-uppercase">Devueltos / Finalizados</div>
-                        <div class="fs-3 fw-bolder text-success">{{ historial|length }}</div>
+                        <div class="fs-3 fw-bolder text-success">{{ total_finalizados_count }}</div>
                     </div>
                     <div class="rounded-circle d-flex align-items-center justify-content-center bg-success-subtle text-success" style="width: 46px; height: 46px;">
                         <i class="fa-solid fa-check-double fs-5"></i>
@@ -57,8 +77,24 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4 col-12">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+        <div class="col-xl-3 col-md-6 col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-muted extra-small fw-bold text-uppercase">Histórico Servicio Técnico</div>
+                        <div class="fs-3 fw-bolder text-danger text-truncate" title="Total invertido en reparaciones: ${{ gasto_historico_total|cop }}">${{ gasto_historico_total|cop }}</div>
+                        <div class="extra-small text-muted mt-0.5 text-truncate">
+                            Finalizados: <strong>${{ gasto_finalizados|cop }}</strong> · En curso: <strong>${{ gasto_en_curso|cop }}</strong>
+                        </div>
+                    </div>
+                    <div class="rounded-circle d-flex align-items-center justify-content-center bg-danger-subtle text-danger flex-shrink-0" style="width: 46px; height: 46px;">
+                        <i class="fa-solid fa-coins fs-5"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <div class="text-muted extra-small fw-bold text-uppercase">Técnicos Registrados</div>
@@ -72,23 +108,39 @@
         </div>
     </div>
 
-    <!-- Pestañas -->
-    <ul class="nav nav-pills mb-3 gap-2" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active rounded-pill px-4 fw-bold" data-bs-toggle="pill" data-bs-target="#pane-activos" type="button" role="tab">
-                <i class="fa-solid fa-wrench me-1.5"></i>En Soporte ({{ en_soporte|length }})
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link rounded-pill px-4 fw-bold" data-bs-toggle="pill" data-bs-target="#pane-historial" type="button" role="tab">
-                <i class="fa-solid fa-clock-rotate-left me-1.5"></i>Historial ({{ historial|length }})
-            </button>
-        </li>
-    </ul>
+    <!-- Barra Buscadora Inteligente (Igual a Inventario Celular) + Pestañas -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+        <form method="GET" action="{{ url_for('soporte_bp.index') }}" id="searchFormSoporte" class="d-flex flex-wrap gap-2 flex-grow-1" style="max-width: 520px;">
+            <input type="hidden" name="tab" id="soporteTabInput" value="{{ active_tab or 'activos' }}">
+            <div class="saas-search-pill d-flex align-items-center w-100">
+                <i class="fa-solid fa-magnifying-glass text-muted ms-2 me-2"></i>
+                <input type="text" id="searchInputSoporte" name="q" class="form-control ps-1"
+                       placeholder="Buscar por IMEI, equipo, técnico o # orden..."
+                       value="{{ q or '' }}">
+                {% if q %}
+                <a href="{{ url_for('soporte_bp.index', tab=active_tab) }}" class="btn btn-sm btn-link text-muted p-0 me-2" title="Limpiar búsqueda"><i class="fa-solid fa-xmark"></i></a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Pestañas -->
+        <ul class="nav nav-pills mb-0 gap-2" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link {% if active_tab != 'historial' %}active{% endif %} rounded-pill px-4 fw-bold" data-bs-toggle="pill" data-bs-target="#pane-activos" type="button" role="tab" onclick="setSoporteTab('activos')">
+                    <i class="fa-solid fa-wrench me-1.5"></i>En Soporte ({{ en_soporte|length }})
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link {% if active_tab == 'historial' %}active{% endif %} rounded-pill px-4 fw-bold" data-bs-toggle="pill" data-bs-target="#pane-historial" type="button" role="tab" onclick="setSoporteTab('historial')">
+                    <i class="fa-solid fa-clock-rotate-left me-1.5"></i>Historial ({{ historial|length }})
+                </button>
+            </li>
+        </ul>
+    </div>
 
     <div class="tab-content">
         <!-- TAB 1: EN SOPORTE -->
-        <div class="tab-pane fade show active" id="pane-activos" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab != 'historial' %}show active{% endif %}" id="pane-activos" role="tabpanel">
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
@@ -169,11 +221,28 @@
                                     {% set sede_origen = s.producto.inventario if (s.producto and s.producto.inventario) else ('LOCAL 136') %}
                                     <div class="d-inline-flex gap-1.5">
                                         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold"
-                                            onclick="abrirModalActualizar({{ s.id }}, '{{ s.equipo_nombre|e }}', '{{ s.origen|upper }}', '{{ (s.imei or 'N/A')|e }}', '{{ (s.falla_reportada or '')|e }}', '{{ sede_origen|e }}', '{{ s.estado }}', '{{ s.tecnico_id or '' }}', '{{ s.asesor_id or '' }}', {{ (s.costo_reparacion or 0)|int }}, '{{ (s.diagnostico or '')|e }}', '{{ (s.trabajo_realizado or '')|e }}')">
+                                            data-sid="{{ s.id }}"
+                                            data-equipo="{{ s.equipo_nombre|e }}"
+                                            data-origen="{{ s.origen|upper }}"
+                                            data-imei="{{ (s.imei or 'N/A')|e }}"
+                                            data-falla="{{ (s.falla_reportada or '')|e }}"
+                                            data-sede="{{ sede_origen|e }}"
+                                            data-estado="{{ s.estado }}"
+                                            data-tecnico-id="{{ s.tecnico_id or '' }}"
+                                            data-asesor-id="{{ s.asesor_id or '' }}"
+                                            data-costo="{{ (s.costo_reparacion or 0)|int }}"
+                                            data-diagnostico="{{ (s.diagnostico or '')|e }}"
+                                            data-trabajo="{{ (s.trabajo_realizado or '')|e }}"
+                                            onclick="abrirModalActualizarBtn(this)">
                                             <i class="fa-solid fa-wrench me-1"></i>Gestionar
                                         </button>
                                         <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm"
-                                            onclick="abrirModalDevolver({{ s.id }}, '{{ s.origen }}', '{{ s.equipo_nombre|e }}', '{{ (s.trabajo_realizado or '')|e }}', {{ (s.costo_reparacion or 0)|int }})">
+                                            data-sid="{{ s.id }}"
+                                            data-origen="{{ s.origen }}"
+                                            data-equipo="{{ s.equipo_nombre|e }}"
+                                            data-trabajo="{{ (s.trabajo_realizado or '')|e }}"
+                                            data-costo="{{ (s.costo_reparacion or 0)|int }}"
+                                            onclick="abrirModalDevolverBtn(this)">
                                             <i class="fa-solid fa-rotate-left me-1"></i>Devolver
                                         </button>
                                     </div>
@@ -195,7 +264,7 @@
         </div>
 
         <!-- TAB 2: HISTORIAL -->
-        <div class="tab-pane fade" id="pane-historial" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'historial' %}show active{% endif %}" id="pane-historial" role="tabpanel">
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
@@ -286,7 +355,7 @@
                                 <td>{{ t.telefono or '-' }}</td>
                                 <td>{{ t.especialidad or '-' }}</td>
                                 <td class="text-end">
-                                    <form method="POST" action="{{ url_for('soporte_bp.eliminar_tecnico', id=t.id) }}" class="d-inline" onsubmit="return confirm('¿Eliminar técnico {{ t.nombre|e }}?');">
+                                    <form method="POST" action="{{ url_for('soporte_bp.eliminar_tecnico', id=t.id) }}" class="d-inline" data-nombre="{{ t.nombre|e }}" onsubmit="return confirm('¿Eliminar técnico ' + this.dataset.nombre + '?');">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2.5"><i class="fa-solid fa-trash-can"></i></button>
                                     </form>
@@ -509,6 +578,51 @@
         form.querySelectorAll('.format-price-soporte').forEach(inp => {
             inp.value = inp.value.replace(/\D/g, '') || '0';
         });
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            setTimeout(() => { submitBtn.disabled = true; }, 0);
+        }
     }
+
+    function abrirModalActualizarBtn(btn) {
+        const d = btn.dataset;
+        abrirModalActualizar(
+            d.sid, d.equipo, d.origen, d.imei, d.falla, d.sede,
+            d.estado, d.tecnicoId, d.asesorId, Number(d.costo || 0),
+            d.diagnostico, d.trabajo
+        );
+    }
+
+    function abrirModalDevolverBtn(btn) {
+        const d = btn.dataset;
+        abrirModalDevolver(
+            d.sid, d.origen, d.equipo, d.trabajo, Number(d.costo || 0)
+        );
+    }
+
+    function setSoporteTab(tab) {
+        const inp = document.getElementById('soporteTabInput');
+        if (inp) inp.value = tab;
+    }
+
+    (function () {
+        let soporteSearchTimer = null;
+        const inp = document.getElementById('searchInputSoporte');
+        const frm = document.getElementById('searchFormSoporte');
+        if (inp && frm) {
+            inp.addEventListener('input', function () {
+                clearTimeout(soporteSearchTimer);
+                soporteSearchTimer = setTimeout(() => {
+                    frm.submit();
+                }, 600);
+            });
+            window.addEventListener('DOMContentLoaded', () => {
+                if (inp.value) {
+                    inp.focus();
+                    inp.setSelectionRange(inp.value.length, inp.value.length);
+                }
+            });
+        }
+    })();
 </script>
 {% endblock %}

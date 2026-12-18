@@ -192,7 +192,8 @@
                     <td class="text-center">
                         <button type="button" 
                                 class="btn btn-sm {% if r.ok_contabilidad %}btn-success text-white fw-bold{% else %}btn-outline-secondary text-muted{% endif %} rounded-pill px-2 py-1 shadow-sm"
-                                onclick="toggleOkContabilidad({{ r.id }}, this)"
+                                data-rid="{{ r.id }}"
+                                onclick="toggleOkContabilidad(this.dataset.rid, this)"
                                 title="Haz clic para cambiar estado de OK Contabilidad">
                             {% if r.ok_contabilidad %}
                                 <i class="fa-solid fa-circle-check me-1"></i> OK
@@ -204,7 +205,8 @@
                     <td class="text-center">
                         <button type="button" 
                                 class="btn btn-sm {% if r.ok_venta %}btn-success text-white fw-bold{% else %}btn-outline-secondary text-muted{% endif %} rounded-pill px-2 py-1 shadow-sm"
-                                onclick="toggleOkVenta({{ r.id }}, this)"
+                                data-rid="{{ r.id }}"
+                                onclick="toggleOkVenta(this.dataset.rid, this)"
                                 title="Haz clic para cambiar estado de OK Venta">
                             {% if r.ok_venta %}
                                 <i class="fa-solid fa-circle-check me-1"></i> OK
@@ -233,7 +235,12 @@
                             <button type="button"
                                     class="btn-table-action"
                                     style="color: #0284c7;"
-                                    onclick="abrirModalEnviarSoporte('retoma', [{{ r.id }}], '{{ (r.marca or '')|e }} {{ r.modelo|e }}', { imei: '{{ (r.imei1 or '')|e }}', color: '{{ (r.color or '')|e }}', bateria: '{{ (r.bateria or '')|e }}' })"
+                                    data-rid="{{ r.id }}"
+                                    data-nombre="{{ ((r.marca or '') ~ ' ' ~ r.modelo)|trim|e }}"
+                                    data-imei="{{ (r.imei1 or '')|e }}"
+                                    data-color="{{ (r.color or '')|e }}"
+                                    data-bateria="{{ (r.bateria or '')|e }}"
+                                    onclick="abrirSoporteDesdeRetomaBtn(this)"
                                     title="Enviar a Soporte Técnico">
                                 <i class="fa-solid fa-screwdriver-wrench" style="font-size: 0.75rem;"></i>
                             </button>
@@ -389,7 +396,7 @@
                                                 </div>
                                                 <div class="col-md-4">
                                                     <label class="form-label fw-bold">Arreglos</label>
-                                                    <input type="text" id="retoma_arreglos_{{ r.id }}" name="arreglos" class="form-control bg-light format-price" value="0" data-valor-base="{{ r.valor_retoma|int }}" oninput="updateTotalCosto({{ r.id }}, this.dataset.valorBase)">
+                                                    <input type="text" id="retoma_arreglos_{{ r.id }}" name="arreglos" class="form-control bg-light format-price" value="0" data-rid="{{ r.id }}" data-valor-base="{{ r.valor_retoma|int }}" oninput="updateTotalCosto(this.dataset.rid, this.dataset.valorBase)">
                                                 </div>
                                                 <div class="col-md-4">
                                                     <label class="form-label fw-bold text-truncate" title="Costo Total">Costo Total</label>
@@ -615,6 +622,15 @@
     function enviarRetomasSeleccionadasSoporte() {
         const ids = Array.from(document.querySelectorAll('.retoma-checkbox:checked')).map(cb => cb.value);
         abrirModalEnviarSoporte('retoma', ids);
+    }
+
+    function abrirSoporteDesdeRetomaBtn(btn) {
+        const d = btn.dataset;
+        abrirModalEnviarSoporte('retoma', [Number(d.rid)], d.nombre || '', {
+            imei: d.imei || '',
+            color: d.color || '',
+            bateria: d.bateria || ''
+        });
     }
 </script>
 {% include 'soporte/_modal_enviar.html' %}

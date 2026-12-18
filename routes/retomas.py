@@ -63,9 +63,12 @@ def cuarentena():
 @login_required
 @admin_required
 def aprobar_retoma(id):
-    retoma = Retoma.query.get_or_404(id)
+    retoma = Retoma.query.with_for_update().get_or_404(id)
     if retoma.estado != 'en_evaluacion':
         flash('Esta retoma ya fue procesada.', 'warning')
+        return redirect(url_for('retomas_bp.cuarentena'))
+    if retoma.producto_generado_id:
+        flash('Esta retoma ya tiene un celular generado en inventario.', 'warning')
         return redirect(url_for('retomas_bp.cuarentena'))
 
     nombre_definitivo = request.form.get('nombre_definitivo')

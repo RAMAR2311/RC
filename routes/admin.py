@@ -437,9 +437,9 @@ def maneos_facturar(id):
             )
             db.session.add(pago)
 
-        # Facturación automática al proveedor si es un celular/externo con proveedor y costo
+        # Facturación automática al proveedor (omitido para carga masiva de celulares)
         prod = maneo.producto
-        if prod.proveedor and prod.tipo_inventario in ['celulares', 'externos']:
+        if prod.genera_factura_proveedor_auto:
             from models import Provider, ProviderInvoice
             provider_obj = Provider.query.filter(Provider.nombre.ilike(prod.proveedor.strip())).first()
             if provider_obj and prod.precio_costo and prod.precio_costo > 0:
